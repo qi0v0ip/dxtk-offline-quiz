@@ -1,0 +1,21 @@
+{
+  "name": "信息技术刷题器",
+  "short_name": "刷题器",
+  "description": "本地题库 · 离线练习 · 个人考试 · 错题复习。题库仅保存在本机，不连接任何平台。",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "background_color": "#f4f1e8",
+  "theme_color": "#0f766e",
+  "prefer_related_applications": false,
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
