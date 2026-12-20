@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:,">
-<title>信息技术 · 离线刷题器 v1.1.0</title>
+<title>信息技术 · 离线刷题器 v1.1.1</title>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -91,6 +91,8 @@
     transition: .15s;
   }
   .tabs button.active { background: var(--accent); color: #fff; }
+  .tabs button.tab-feedback { color: var(--accent-strong); font-weight: 600; }
+  .tabs button.tab-feedback.active { color: #fff; }
   main { max-width: 860px; margin: 0 auto; padding: 18px 16px 80px; }
   .view { display: none; animation: fade .18s ease; }
   .view.active { display: block; }
@@ -184,6 +186,8 @@
   .btn:disabled { opacity: .42; cursor: not-allowed; transform: none; }
   .question-card { padding: 24px; }
   .qtop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  .qtop .badge { flex: none; white-space: nowrap; }
+  .qtop .qmeta { text-align: right; line-height: 1.5; }
   .badge {
     font-size: 12px; font-weight: 600; letter-spacing: .06em;
     padding: 3px 9px; border-radius: 999px;
@@ -344,6 +348,36 @@
   .hint-list { font-size: 13.5px; color: var(--muted); padding-left: 20px; margin: 6px 0 0; }
   .hint-list li { margin: 5px 0; }
   .foot { max-width: 860px; margin: 0 auto; padding: 0 16px 30px; text-align: center; font-size: 11.5px; color: var(--muted); }
+  .foot-links { margin-top: 4px; }
+  .feedback-channels { display: grid; gap: 12px; margin-top: 12px; }
+  .feedback-channel { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 12px; padding: 12px 14px; }
+  .feedback-channel-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .feedback-channel-icon { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-strong); flex: none; }
+  .feedback-channel-icon svg { width: 16px; height: 16px; display: block; }
+  .feedback-channel-name { font-weight: 700; color: var(--accent-strong); }
+  #view-feedback .hint-list { list-style: none; counter-reset: usage; padding-left: 0; }
+  #view-feedback .hint-list li { counter-increment: usage; position: relative; padding-left: 34px; margin: 10px 0; line-height: 1.7; }
+  #view-feedback .hint-list li::before {
+    content: counter(usage);
+    position: absolute; left: 0; top: 2px;
+    width: 22px; height: 22px; border-radius: 8px;
+    display: grid; place-items: center;
+    background: var(--accent-soft); color: var(--accent-strong);
+    font-weight: 700; font-size: 12px; font-variant-numeric: tabular-nums;
+  }
+  .feedback-channel-note { margin: 8px 0 0; line-height: 1.6; }
+  .feedback-mail { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; color: var(--ink); }
+  .feedback-project { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .feedback-url { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; background: var(--accent-soft); color: var(--accent-strong); padding: 6px 10px; border-radius: 8px; word-break: break-all; user-select: all; -webkit-user-select: all; }
+  #aboutCard, #usageCard { scroll-margin-top: 12px; }
+  .feedback-flash { animation: feedbackFlash 1.1s ease; }
+  @keyframes feedbackFlash {
+    0% { box-shadow: 0 0 0 3px var(--accent); }
+    100% { box-shadow: var(--shadow); }
+  }
+  .foot a { color: var(--accent-strong); text-decoration: none; }
+  .foot a:hover { text-decoration: underline; }
+  .actions a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
   .toast {
     position: fixed; left: 50%; bottom: 24px;
     transform: translateX(-50%) translateY(10px);
@@ -396,12 +430,75 @@
     margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px;
     background: var(--accent-soft);
   }
-  .exam-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; }
+  .exam-toolbar { position: sticky; top: 8px; z-index: 15; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; padding: 12px 16px; }
+  .exam-toolbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
+  .exam-toolbar-right .session { margin-left: 0; }
+  .exam-paper-toggle { padding: 7px 11px; font-size: 12.5px; white-space: nowrap; }
+  .exam-paper-toggle[aria-pressed="true"] { border-color: var(--accent); color: var(--accent-strong); background: var(--accent-soft); }
+  .exam-toolbar .exam-navline { width: 100%; margin-top: 0; padding-top: 8px; border-top: 1px dashed var(--line); }
+  .exam-paper-view { display: flex; flex-direction: column; gap: 14px; }
+  .exam-paper-view .card + .card { margin-top: 0; }
+  .exam-paper-item { padding: 20px 22px; scroll-margin-top: 120px; }
+  .exam-paper-item.current { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow); }
+  .exam-paper-item .stem { margin-top: 2px; }
+  .exam-paper-item .fill { margin-top: 14px; }
   .exam-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .exam-timer { font-size: 13px; font-weight: 600; color: var(--accent-strong); font-variant-numeric: tabular-nums; }
   .exam-timer.urgent { color: var(--bad); }
   .exam-navline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
   .exam-navline input { width: 84px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: transparent; color: var(--ink); outline: none; }
+  .exam-action-bar {
+    position: sticky; bottom: 0; z-index: 20;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
+    margin-top: 14px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: var(--shadow);
+  }
+  .exam-action-bar .btn { padding: 10px 6px; white-space: nowrap; min-width: 0; }
+  .exam-action-bar .exam-sheet-open { border-color: var(--accent); color: var(--accent-strong); }
+  .exam-sheet-count { margin-left: 4px; font-size: 11px; font-weight: 600; opacity: .78; font-variant-numeric: tabular-nums; }
+  .exam-sheet-overlay { padding: 20px; }
+  .exam-sheet {
+    width: min(520px, 100%); max-height: 86vh; margin: auto;
+    display: flex; flex-direction: column;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow); overflow: hidden;
+  }
+  .exam-sheet-head {
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+    padding: 18px 18px 10px; border-bottom: 1px dashed var(--line);
+  }
+  .exam-sheet-head h2 { margin: 0; font-size: 17px; }
+  .exam-sheet-head p { margin: 3px 0 0; }
+  .exam-sheet-legend {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 18px 2px; font-size: 12px; color: var(--muted);
+  }
+  .exam-sheet-legend i {
+    display: inline-block; width: 14px; height: 14px; border-radius: 5px;
+    border: 1px solid var(--line); vertical-align: -2px; margin-right: 4px;
+  }
+  .exam-sheet-legend .answered i { background: var(--accent); border-color: var(--accent); }
+  .exam-sheet-legend .current i { border: 2px solid var(--accent); background: var(--card); }
+  .exam-sheet-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 10px;
+    padding: 12px 18px 16px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .exam-sheet-cell {
+    height: 42px; padding: 0; border-radius: 10px; border: 1px solid var(--line);
+    background: transparent; color: var(--ink); font-weight: 600; font-size: 14px;
+    display: grid; place-items: center; font-variant-numeric: tabular-nums;
+  }
+  .exam-sheet-cell.answered { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .exam-sheet-cell.current { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent); }
+  .exam-sheet-cell.answered.current { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent-strong); }
+  .exam-sheet-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    padding: 12px 18px calc(16px + env(safe-area-inset-bottom));
+    border-top: 1px dashed var(--line);
+  }
+  .exam-submit-actions { gap: 10px; }
   .exam-history-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
   .exam-history-item:last-child { border-bottom: 0; }
   .exam-history-score { font-weight: 700; color: var(--accent-strong); }
@@ -467,11 +564,17 @@
     .locator-card { padding: 14px; }
     .locator-line .btn { padding-left: 12px; padding-right: 12px; white-space: nowrap; }
     .session { margin-left: 0; width: 100%; }
+    .exam-toolbar-right { width: 100%; justify-content: space-between; margin-left: 0; }
+    .exam-toolbar-right .session { width: auto; }
     .trow { grid-template-columns: 1fr auto auto; }
     .trow span:nth-child(2) { display: none; }
     .exam-form { grid-template-columns: 1fr; }
     .exam-toolbar { padding: 12px 14px; }
     .exam-timer { font-size: 12px; }
+    .exam-sheet-overlay { padding: 0; place-items: end center; }
+    .exam-sheet { width: 100%; max-height: 82vh; margin: 0; border-radius: 20px 20px 0 0; border-bottom: 0; }
+    .exam-action-bar { border-radius: 14px; gap: 6px; padding-left: 8px; padding-right: 8px; }
+    .exam-action-bar .btn { font-size: 13px; padding: 10px 4px; }
     .exam-pick-toolbar input { flex: 1 1 160px; }
     .exam-pick-toolbar select { flex: 1 1 100px; }
   }
@@ -493,6 +596,7 @@
       <button data-view="wrong">错题</button>
       <button data-view="stats">统计</button>
       <button data-view="import">导入</button>
+      <button data-view="feedback" id="feedbackLink" class="tab-feedback">反馈</button>
     </nav>
   </div>
 </header>
@@ -703,9 +807,19 @@
           <span class="badge">考试中</span>
           <span class="exam-timer" id="examTimer">已用 00:00:00 · 剩余 00:00:00</span>
         </div>
-        <div class="session" id="examProgress">第 0/0 题 · 已答 0</div>
+        <div class="exam-toolbar-right">
+          <div class="session" id="examProgress">第 0/0 题 · 已答 0</div>
+          <button id="examPaperToggle" class="btn ghost exam-paper-toggle" type="button" aria-pressed="false">整卷阅览</button>
+        </div>
+        <div class="exam-navline">
+          <span>按题号跳转</span>
+          <span>第</span>
+          <input id="examJumpIndex" type="number" min="1" step="1" inputmode="numeric" value="1">
+          <span>题</span>
+          <button id="examJumpBtn" class="btn">跳转</button>
+        </div>
       </div>
-      <div class="card question-card">
+      <div class="card question-card" id="examQuestionCard">
         <div class="qtop">
           <span class="badge" id="examTypeBadge">题目</span>
           <span class="qmeta" id="examMeta"></span>
@@ -717,16 +831,46 @@
           <input id="examFillInput" type="text" autocomplete="off" spellcheck="false" placeholder="输入答案，多个答案用；分隔">
           <p class="muted small">比较时会忽略空格、大小写和常见标点。</p>
         </div>
-        <div class="actions">
-          <button id="examPrev" class="btn ghost">上一题</button>
-          <button id="examNext" class="btn primary">下一题</button>
-          <button id="examSubmitBtn" class="btn ghost danger-text">交卷</button>
+      </div>
+      <div id="examPaperView" class="exam-paper-view" hidden></div>
+      <div class="exam-action-bar" aria-label="考试操作">
+        <button id="examPrev" class="btn ghost" type="button">上一题</button>
+        <button id="examNext" class="btn primary" type="button">下一题</button>
+        <button id="examSheetBtn" class="btn ghost exam-sheet-open" type="button" aria-label="打开答题卡">答题卡<span id="examSheetBtnCount" class="exam-sheet-count"></span></button>
+        <button id="examSubmitBtn" class="btn ghost danger-text" type="button">交卷</button>
+      </div>
+    </div>
+
+    <div id="examSheetOverlay" class="modal-overlay exam-sheet-overlay" hidden>
+      <div class="exam-sheet" role="dialog" aria-modal="true" aria-labelledby="examSheetTitle">
+        <div class="exam-sheet-head">
+          <div>
+            <h2 id="examSheetTitle">答题卡</h2>
+            <p class="muted small" id="examSheetSummary"></p>
+          </div>
+          <button id="examSheetClose" class="btn ghost" type="button">关闭</button>
         </div>
-        <div class="exam-navline">
-          <span>跳到第</span>
-          <input id="examJumpIndex" type="number" min="1" step="1" inputmode="numeric" value="1">
-          <span>题</span>
-          <button id="examJumpBtn" class="btn">跳转</button>
+        <div class="exam-sheet-legend" aria-hidden="true">
+          <span class="answered"><i></i>已答</span>
+          <span class="unanswered"><i></i>未答</span>
+          <span class="current"><i></i>当前题</span>
+        </div>
+        <div class="exam-sheet-grid" id="examSheetGrid"></div>
+        <div class="exam-sheet-actions">
+          <button id="examSheetContinue" class="btn ghost" type="button">继续作答</button>
+          <button id="examSheetSubmit" class="btn primary" type="button">交卷</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="examSubmitOverlay" class="modal-overlay" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="examSubmitTitle">
+        <h2 id="examSubmitTitle">确认交卷</h2>
+        <p class="modal-detail" id="examSubmitSummary"></p>
+        <p class="modal-text">交卷后不能修改答案，未作答题目将按错误计分。</p>
+        <div class="modal-actions exam-submit-actions">
+          <button id="examSubmitCancel" class="btn ghost" type="button">继续作答</button>
+          <button id="examSubmitConfirm" class="btn primary" type="button">确认交卷</button>
         </div>
       </div>
     </div>
@@ -799,20 +943,62 @@ D. U盘
       <p class="muted small">导出文件包含题目和练习记录，建议定期备份。</p>
     </div>
 
-    <div class="card">
+  </section>
+
+  <section id="view-feedback" class="view">
+    <div class="card" id="usageCard">
       <h2>使用说明</h2>
+      <p class="muted small">反馈问题前，建议先快速过一遍以下说明，多数「采集不到 / 导入失败 / 题号对不上」的情况都能在这里找到原因。</p>
       <ol class="hint-list">
         <li>采集器只有一份脚本：<code>dxtk-tiku-collector-1.0.0.user.js</code>。可在支持用户脚本的浏览器中安装并启用；也可在提供开发者控制台的浏览器中，登录目标网站后将该文件的全部内容粘贴到网页控制台执行，无需安装 Tampermonkey 或其他扩展。</li>
         <li>登录你有权访问的题库平台并打开练习页；用户脚本正常运行时会出现「题库抓取」面板。</li>
         <li>点「开始抓取」后，脚本按分页读取当前账号可访问的数据；请遵守平台规则及适用条款。完成后可下载 JSON。</li>
-        <li>在本页「JSON 导入」选择该文件，即可智能/随机/错题反复刷。</li>
+        <li>在「导入」页「JSON 导入」选择该文件，即可智能/随机/错题反复刷。</li>
         <li>请仅采集、保存和使用你有权访问及使用的内容；本项目不授予第三方题库的复制、传播或商业使用权。</li>
       </ol>
+    </div>
+
+    <div class="card" id="aboutCard">
+      <h2>项目来源与反馈</h2>
+      <p class="muted small">本项目已在 GitHub 开源，按仓库中的许可证允许自由使用和传播。若你不是从 GitHub 获取的本文件，建议前往下方项目地址查看最新版本与更新说明。反馈无需附带日志或题库数据，任选以下一种渠道即可。</p>
+      <div class="feedback-channels">
+        <div class="feedback-channel">
+          <div class="feedback-channel-head">
+            <span class="feedback-channel-icon" aria-hidden="true"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></span>
+            <span class="feedback-channel-name">GitHub</span>
+            <span class="muted small">适合已有 GitHub 账号的用户</span>
+          </div>
+          <div class="actions">
+            <a class="btn primary" id="aboutFeedbackLink" href="https://github.com/qi0v0ip/dxtk-offline-quiz/issues/new" target="_blank" rel="noopener noreferrer">一键提交 Issue</a>
+          </div>
+          <p class="muted small feedback-channel-note">在新标签页打开 GitHub 新建 Issue 页面，需要登录 GitHub。</p>
+        </div>
+        <div class="feedback-channel">
+          <div class="feedback-channel-head">
+            <span class="feedback-channel-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg></span>
+            <span class="feedback-channel-name">邮件反馈</span>
+            <span class="muted small">适合有邮箱的用户，无需 GitHub 账号；任何邮箱均可发送至该地址</span>
+          </div>
+          <div class="actions">
+            <a class="btn primary" id="aboutWxMailLink" href="mailto:qxvxp@foxmail.com">打开邮箱写信</a>
+            <button class="btn ghost" type="button" data-copy-text="qxvxp@foxmail.com" data-copy-label="邮件反馈地址">复制邮箱</button>
+          </div>
+          <p class="muted small feedback-channel-note">一键调用本机邮件应用（如 QQ 邮箱、Gmail 等）写信，收件人已填好；没有邮件应用时可直接复制地址手动发送。邮箱地址：<span class="feedback-mail">qxvxp@foxmail.com</span></p>
+        </div>
+      </div>
+      <div class="feedback-project">
+        <span class="muted small">项目地址（纯文本，可直接访问查看项目简介与使用说明）：</span>
+        <code class="feedback-url" id="aboutProjectUrl">https://github.com/qi0v0ip/dxtk-offline-quiz</code>
+        <button class="btn ghost" type="button" data-copy-text="https://github.com/qi0v0ip/dxtk-offline-quiz" data-copy-label="项目地址">复制地址</button>
+      </div>
     </div>
   </section>
 </main>
 
-<footer class="foot">题库仅保存在本机浏览器 · 请自行导入题库并定期备份</footer>
+<footer class="foot">
+  <div>题库仅保存在本机浏览器 · 请自行导入题库并定期备份</div>
+  <div class="foot-links">项目来源：<a id="footerRepoLink" href="https://github.com/qi0v0ip/dxtk-offline-quiz" target="_blank" rel="noopener noreferrer">GitHub 仓库</a> · <a id="footerFeedbackLink" href="#view-feedback">反馈渠道</a></div>
+</footer>
 <div id="toast" class="toast" hidden></div>
 <div id="jumpMissingOverlay" class="modal-overlay" hidden>
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="jumpMissingTitle" aria-describedby="jumpMissingText">
@@ -846,7 +1032,7 @@ const state = {
   selected: new Set(),
   session: { right: 0, wrong: 0, revealed: 0 },
   view: 'practice',
-  exam: { view: 'setup', resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false }
+  exam: { view: 'setup', paper: false, resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false }
 };
 
 let els = {};
@@ -3507,6 +3693,7 @@ function startExam() {
     currentIndex: 0
   };
   state.exam.view = 'running';
+  state.exam.paper = false;
   state.exam.resultId = null;
   state.exam.detailFilter = 'wrong';
   saveBank();
@@ -3529,6 +3716,7 @@ function resumeExam() {
     return;
   }
   state.exam.view = 'running';
+  state.exam.paper = false;
   switchView('exam');
   startExamTimer();
 }
@@ -3539,6 +3727,7 @@ function discardExamDraft() {
   clearExamTimer();
   state.bank.examDraft = null;
   state.exam.view = 'setup';
+  state.exam.paper = false;
   state.exam.resultId = null;
   saveBank();
   flushSave();
@@ -3594,6 +3783,19 @@ function updateExamProgress() {
   if (els.examProgressBar) {
     els.examProgressBar.style.width = Math.min(100, (data.index + 1) / data.qs.length * 100) + '%';
   }
+  if (els.examSheetBtnCount) els.examSheetBtnCount.textContent = answered + '/' + data.qs.length;
+  if (els.examSheetBtn) els.examSheetBtn.setAttribute('aria-label', '打开答题卡，已答 ' + answered + ' 题，共 ' + data.qs.length + ' 题');
+}
+
+function examQuestionMetaText(q, index, total, draft) {
+  const apiId = apiIdOf(q);
+  const bankNo = bankNumberOf(q);
+  let meta = '第 ' + (index + 1) + ' / ' + total + ' 题';
+  if (apiId) meta += ' · 网站题号 ' + apiId + '（API ID）';
+  else if (bankNo) meta += ' · 题库第 ' + bankNo + ' 题';
+  const fullScore = Number(draft && draft.fullScore) || 0;
+  if (fullScore > 0 && total) meta += ' · 本题 ' + formatExamScore(fullScore / total) + ' 分';
+  return meta;
 }
 
 function renderExamQuestion() {
@@ -3606,12 +3808,7 @@ function renderExamQuestion() {
   const q = data.qs[data.index];
   data.draft.currentIndex = data.index;
   els.examTypeBadge.textContent = TYPE_LABEL[q.type] || '题目';
-  const apiId = apiIdOf(q);
-  const bankNo = bankNumberOf(q);
-  let meta = '第 ' + (data.index + 1) + ' 题';
-  if (apiId) meta += ' · 网站题号 ' + apiId + '（API ID）';
-  else if (bankNo) meta += ' · 题库第 ' + bankNo + ' 题';
-  els.examMeta.textContent = meta;
+  els.examMeta.textContent = examQuestionMetaText(q, data.index, data.qs.length, data.draft);
   els.examStem.textContent = q.stem;
 
   els.examFillWrap.hidden = true;
@@ -3630,6 +3827,205 @@ function renderExamQuestion() {
   els.examJumpIndex.max = String(data.qs.length);
   els.examJumpIndex.value = String(data.index + 1);
   updateExamProgress();
+}
+
+function isExamPaperMode() {
+  return !!(state.exam && state.exam.paper);
+}
+
+function examStickyOffset() {
+  const tb = document.querySelector('#view-exam .exam-toolbar');
+  if (!tb) return 16;
+  const rect = tb.getBoundingClientRect();
+  return Math.max(0, rect.height) + 8 + 12;
+}
+
+function renderExamPaper() {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length || !els.examPaperView) return;
+  els.examPaperView.innerHTML = data.qs.map(function (q, i) {
+    const selected = examAnswerOf(data.draft, q);
+    const cls = 'card question-card exam-paper-item' + (i === data.index ? ' current' : '');
+    let body;
+    if (q.type === 'fill') {
+      body = '<div class="fill">' +
+        '<input class="paper-fill-input" type="text" autocomplete="off" spellcheck="false" data-paper-index="' + i +
+        '" placeholder="输入答案，多个答案用；分隔" value="' + esc(selected) + '">' +
+        '<p class="muted small">比较时会忽略空格、大小写和常见标点。</p>' +
+        '</div>';
+    } else {
+      const opts = examDisplayOptions(data.draft, q);
+      body = '<div class="options">' + opts.map(function (o, oi) {
+        const on = selected.indexOf(String(o.key)) >= 0;
+        const keyText = String(o.key).length <= 2 ? o.key : String.fromCharCode(65 + oi);
+        return '<button type="button" class="option' + (on ? ' selected' : '') + '" data-key="' + esc(o.key) + '">' +
+          '<span class="key">' + esc(keyText) + '</span>' +
+          '<span class="text">' + esc(o.text) + '</span>' +
+          '</button>';
+      }).join('') + '</div>';
+    }
+    return '<div class="' + cls + '" data-paper-index="' + i + '">' +
+      '<div class="qtop">' +
+      '<span class="badge">' + esc(TYPE_LABEL[q.type] || '题目') + '</span>' +
+      '<span class="qmeta">' + esc(examQuestionMetaText(q, i, data.qs.length, data.draft)) + '</span>' +
+      '</div>' +
+      '<h2 class="stem">' + esc(q.stem) + '</h2>' +
+      body +
+      '</div>';
+  }).join('');
+  els.examPrev.disabled = data.index <= 0;
+  els.examNext.disabled = data.index >= data.qs.length - 1;
+  els.examJumpIndex.max = String(data.qs.length);
+  els.examJumpIndex.value = String(data.index + 1);
+  updateExamProgress();
+}
+
+let examPaperScrollLockUntil = 0;
+let examPaperScrollRaf = 0;
+
+function setExamPaperCurrent(index, opts) {
+  opts = opts || {};
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  const target = Number(index);
+  if (!Number.isInteger(target) || target < 0 || target >= data.qs.length) return;
+  const changed = target !== data.index;
+  data.draft.currentIndex = target;
+  if (els.examPaperView) {
+    Array.prototype.forEach.call(els.examPaperView.children, function (el, i) {
+      el.classList.toggle('current', i === target);
+    });
+  }
+  if (els.examPrev) els.examPrev.disabled = target <= 0;
+  if (els.examNext) els.examNext.disabled = target >= data.qs.length - 1;
+  if (els.examJumpIndex) {
+    els.examJumpIndex.max = String(data.qs.length);
+    els.examJumpIndex.value = String(target + 1);
+  }
+  updateExamProgress();
+  if (changed || opts.save) saveBank();
+}
+
+function scrollToPaperQuestion(index) {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  const target = Number(index);
+  if (!Number.isInteger(target) || target < 0 || target >= data.qs.length) return;
+  setExamPaperCurrent(target, { save: true });
+  const item = els.examPaperView ? els.examPaperView.children[target] : null;
+  if (!item) return;
+  const top = item.getBoundingClientRect().top + window.pageYOffset - examStickyOffset();
+  examPaperScrollLockUntil = Date.now() + 250;
+  window.scrollTo(0, Math.max(0, top));
+}
+
+function syncExamPaperCurrentFromScroll() {
+  if (state.view !== 'exam' || state.exam.view !== 'running' || !state.exam.paper) return;
+  if (!els.examPaperView || els.examPaperView.hidden) return;
+  if (Date.now() < examPaperScrollLockUntil) return;
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  const items = els.examPaperView.children;
+  if (!items.length) return;
+  const threshold = examStickyOffset() + 10;
+  let current = 0;
+  let lo = 0;
+  let hi = items.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (items[mid].getBoundingClientRect().top <= threshold) {
+      current = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  const doc = document.documentElement;
+  if (window.innerHeight + window.pageYOffset >= doc.scrollHeight - 4) current = items.length - 1;
+  if (current !== data.index) setExamPaperCurrent(current);
+}
+
+function handleExamPaperClick(e) {
+  if (!isExamPaperMode()) return;
+  const btn = e.target.closest('.option');
+  if (!btn) return;
+  const item = btn.closest('.exam-paper-item');
+  if (!item) return;
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  const idx = Number(item.dataset.paperIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= data.qs.length) return;
+  const q = data.qs[idx];
+  if (!q) return;
+  const key = String(btn.dataset.key);
+  let ans = examAnswerOf(data.draft, q);
+  if (q.type === 'multiple') {
+    ans = ans.slice();
+    const i = ans.indexOf(key);
+    if (i >= 0) ans.splice(i, 1);
+    else ans.push(key);
+  } else {
+    ans = [key];
+  }
+  setExamAnswer(data.draft, q, ans);
+  const selected = examAnswerOf(data.draft, q);
+  Array.prototype.forEach.call(item.querySelectorAll('.option'), function (b) {
+    b.classList.toggle('selected', selected.indexOf(String(b.dataset.key)) >= 0);
+  });
+  setExamPaperCurrent(idx);
+  updateExamProgress();
+  saveBank();
+}
+
+function handleExamPaperInput(e) {
+  if (!isExamPaperMode()) return;
+  const input = e.target;
+  if (!input || !input.classList || !input.classList.contains('paper-fill-input')) return;
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  const idx = Number(input.dataset.paperIndex);
+  if (!Number.isInteger(idx) || idx < 0 || idx >= data.qs.length) return;
+  const q = data.qs[idx];
+  if (!q || q.type !== 'fill') return;
+  setExamAnswer(data.draft, q, input.value);
+  if (data.index !== idx) setExamPaperCurrent(idx);
+  updateExamProgress();
+  saveBank();
+}
+
+function renderExamRunning() {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) {
+    state.exam.view = 'setup';
+    renderExam();
+    return;
+  }
+  const paper = !!state.exam.paper;
+  if (els.examQuestionCard) els.examQuestionCard.hidden = paper;
+  if (els.examPaperView) els.examPaperView.hidden = !paper;
+  if (els.examPaperToggle) {
+    els.examPaperToggle.textContent = paper ? '返回单题' : '整卷阅览';
+    els.examPaperToggle.setAttribute('aria-pressed', paper ? 'true' : 'false');
+  }
+  if (paper) {
+    renderExamPaper();
+    scrollToPaperQuestion(data.index);
+  } else {
+    renderExamQuestion();
+  }
+}
+
+function toggleExamPaper() {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length) return;
+  state.exam.paper = !state.exam.paper;
+  renderExamRunning();
+  if (state.exam.paper) {
+    toast('已进入整卷阅览，上下滑动可连续查看题目');
+  } else {
+    window.scrollTo(0, 0);
+    toast('已返回单题模式');
+  }
 }
 
 function handleExamOptionClick(e) {
@@ -3670,6 +4066,10 @@ function moveExamQuestion(delta) {
   if (!data.draft || !data.qs.length) return;
   const next = data.index + delta;
   if (next < 0 || next >= data.qs.length) return;
+  if (state.exam.paper) {
+    scrollToPaperQuestion(next);
+    return;
+  }
   data.draft.currentIndex = next;
   saveBank();
   renderExamQuestion();
@@ -3683,24 +4083,79 @@ function jumpExamQuestion() {
     toast('请输入 1 至 ' + data.qs.length + ' 之间的题号。');
     return;
   }
+  if (state.exam.paper) {
+    scrollToPaperQuestion(n - 1);
+    return;
+  }
   data.draft.currentIndex = n - 1;
   saveBank();
   renderExamQuestion();
 }
 
+function examAnsweredStats(data) {
+  let answered = 0;
+  (data.qs || []).forEach(function (q) {
+    if (hasExamAnswer(q, examAnswerOf(data.draft, q))) answered++;
+  });
+  const total = (data.qs || []).length;
+  return { total: total, answered: answered, unanswered: total - answered };
+}
+
+function openExamSheet() {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length || !els.examSheetOverlay) return;
+  const stats = examAnsweredStats(data);
+  if (els.examSheetSummary) {
+    els.examSheetSummary.textContent = '共 ' + stats.total + ' 题 · 已答 ' + stats.answered +
+      ' 题 · 未答 ' + stats.unanswered + ' 题';
+  }
+  if (els.examSheetGrid) {
+    els.examSheetGrid.innerHTML = data.qs.map(function (q, i) {
+      const answered = hasExamAnswer(q, examAnswerOf(data.draft, q));
+      const cls = 'exam-sheet-cell' + (answered ? ' answered' : '') + (i === data.index ? ' current' : '');
+      const aria = '第 ' + (i + 1) + ' 题 ' + (TYPE_LABEL[q.type] || '题目') + (answered ? ' 已答' : ' 未答');
+      return '<button type="button" class="' + cls + '" data-exam-sheet-index="' + i +
+        '" aria-label="' + esc(aria) + '"' + (i === data.index ? ' aria-current="true"' : '') + '>' + (i + 1) + '</button>';
+    }).join('');
+  }
+  els.examSheetOverlay.hidden = false;
+  const cur = els.examSheetGrid ? els.examSheetGrid.querySelector('.current') : null;
+  if (cur && typeof cur.scrollIntoView === 'function') {
+    cur.scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function closeExamSheet() {
+  if (els.examSheetOverlay) els.examSheetOverlay.hidden = true;
+}
+
+function openExamSubmitDialog() {
+  const data = examStateData();
+  if (!data.draft || !data.qs.length || !els.examSubmitOverlay) return;
+  const stats = examAnsweredStats(data);
+  if (els.examSubmitSummary) {
+    els.examSubmitSummary.textContent = stats.unanswered
+      ? '共 ' + stats.total + ' 题，已答 ' + stats.answered + ' 题，还有 ' + stats.unanswered + ' 题未作答，将按错误计分。'
+      : '共 ' + stats.total + ' 题，全部已作答。';
+  }
+  els.examSubmitOverlay.hidden = false;
+}
+
+function closeExamSubmitDialog() {
+  if (els.examSubmitOverlay) els.examSubmitOverlay.hidden = true;
+}
+
 function requestSubmitExam() {
   const data = examStateData();
   if (!data.draft || !data.qs.length) return;
-  let unanswered = 0;
-  data.qs.forEach(function (q) {
-    if (!hasExamAnswer(q, examAnswerOf(data.draft, q))) unanswered++;
-  });
-  if (!confirm('确定交卷？' + (unanswered ? '还有 ' + unanswered + ' 题未作答，将按错误计分。' : '交卷后不能修改答案。'))) return;
-  finalizeExam(false);
+  openExamSubmitDialog();
 }
 
 function finalizeExam(timeUp, opts) {
   opts = opts || {};
+  closeExamSheet();
+  closeExamSubmitDialog();
+  state.exam.paper = false;
   const draft = state.bank.examDraft;
   if (!draft) return null;
   const qs = examQuestionsOfDraft(draft);
@@ -3944,12 +4399,16 @@ function renderExam() {
   if (view === 'running' && !state.bank.examDraft) view = 'setup';
   if ((view === 'result' || view === 'detail') && !findExam(state.exam.resultId)) view = 'setup';
   state.exam.view = view;
+  if (view !== 'running') {
+    closeExamSheet();
+    closeExamSubmitDialog();
+  }
   els.examSetup.hidden = view !== 'setup';
   els.examRunning.hidden = view !== 'running';
   els.examResult.hidden = view !== 'result';
   els.examDetail.hidden = view !== 'detail';
   if (view === 'setup') renderExamSetup();
-  else if (view === 'running') renderExamQuestion();
+  else if (view === 'running') renderExamRunning();
   else if (view === 'result') renderExamResult();
   else if (view === 'detail') renderExamDetail();
 }
@@ -4201,7 +4660,7 @@ function exportBank() {
   toast('已导出');
 }
 
-function fallbackCopy(text) {
+function fallbackCopy(text, okMsg, failMsg) {
   const ta = document.createElement('textarea');
   ta.value = text;
   ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
@@ -4210,7 +4669,7 @@ function fallbackCopy(text) {
   let ok = false;
   try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
   ta.remove();
-  toast(ok ? '已复制 JSON' : '复制失败，请用导出');
+  toast(ok ? (okMsg || '已复制 JSON') : (failMsg || '复制失败，请用导出'));
 }
 
 async function copyBank() {
@@ -4234,7 +4693,7 @@ function clearAll() {
   state.index = 0;
   state.answered = false;
   state.selected.clear();
-  state.exam = { view: 'setup', resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false };
+  state.exam = { view: 'setup', paper: false, resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false };
   saveBank();
   flushSave();
   renderEmpty('题库已清空。', false);
@@ -4262,13 +4721,18 @@ function resetWrong() {
 
 function switchView(view) {
   state.view = view;
-  ['practice', 'exam', 'wrong', 'stats', 'import'].forEach(function (v) {
+  if (view !== 'exam') {
+    closeExamSheet();
+    closeExamSubmitDialog();
+  }
+  ['practice', 'exam', 'wrong', 'stats', 'import', 'feedback'].forEach(function (v) {
     const el = document.getElementById('view-' + v);
     if (el) el.classList.toggle('active', v === view);
   });
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
     b.classList.toggle('active', b.dataset.view === view);
   });
+  if (view === 'feedback') window.scrollTo(0, 0);
   if (view === 'exam') {
     if (state.exam.view !== 'result' && state.exam.view !== 'detail') {
       state.exam.view = state.bank.examDraft ? 'running' : 'setup';
@@ -4291,6 +4755,38 @@ function toast(msg) {
     els.toast.classList.remove('show');
     setTimeout(function () { els.toast.hidden = true; }, 220);
   }, 2200);
+}
+
+const FEEDBACK_SUBJECT = '[DXTK Offline Quiz] 问题反馈';
+const FEEDBACK_BODY = '浏览器与版本：\n系统版本：\n问题描述：\n复现步骤：\n1. \n2. \n期望结果：\n\n（无需附带日志或题库数据）';
+
+function initFeedbackLinks() {
+  const su = encodeURIComponent(FEEDBACK_SUBJECT);
+  const body = encodeURIComponent(FEEDBACK_BODY);
+  if (els.aboutWxMailLink) {
+    els.aboutWxMailLink.href = 'mailto:qxvxp@foxmail.com?subject=' + su + '&body=' + body;
+  }
+}
+
+function copyFeedbackText(text, label) {
+  const okMsg = '已复制' + label;
+  const failMsg = '复制失败，请手动选择文本复制';
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function () { toast(okMsg); }, function () {
+      fallbackCopy(text, okMsg, failMsg);
+    });
+  } else {
+    fallbackCopy(text, okMsg, failMsg);
+  }
+}
+
+function openFeedbackSection() {
+  switchView('feedback');
+  if (!els.usageCard) return;
+  els.usageCard.classList.remove('feedback-flash');
+  void els.usageCard.offsetWidth;
+  els.usageCard.classList.add('feedback-flash');
+  setTimeout(function () { els.usageCard.classList.remove('feedback-flash'); }, 1200);
 }
 
 let jumpMissingReturnFocus = null;
@@ -4326,13 +4822,18 @@ function cacheEls() {
     'examSetup', 'examRunning', 'examResult', 'examDetail', 'examDraftBanner', 'examScope',
     'examRangeWrap', 'examRangeFrom', 'examRangeTo', 'examTypes', 'examTypesWrap', 'examCount', 'examDuration',
     'examFullScore', 'examStartBtn', 'examSetupReport', 'examHistory', 'examTimer', 'examProgress',
-    'examTypeBadge', 'examMeta', 'examStem', 'examOptions', 'examFillWrap', 'examFillInput',
+    'examTypeBadge', 'examMeta', 'examStem', 'examQuestionCard', 'examPaperView', 'examPaperToggle',
+    'examOptions', 'examFillWrap', 'examFillInput',
     'examPrev', 'examNext', 'examSubmitBtn', 'examJumpIndex', 'examJumpBtn', 'examProgressBar',
+    'examSheetBtn', 'examSheetBtnCount', 'examSheetOverlay', 'examSheetSummary', 'examSheetClose',
+    'examSheetGrid', 'examSheetContinue', 'examSheetSubmit', 'examSubmitOverlay', 'examSubmitSummary',
+    'examSubmitCancel', 'examSubmitConfirm',
     'examPickWrap', 'examPickCount', 'examPickModes', 'examPickContentTools', 'examPickNumberTools',
     'examPickRangeTools', 'examPickModeHint', 'examPickSearch', 'examPickType', 'examPickNumber',
     'examPickNumberBtn', 'examPickRangeFrom', 'examPickRangeTo', 'examPickRangeBtn',
     'examPickSelectAll', 'examPickUnselectAll', 'examPickClear', 'examPickStatus', 'examPickList',
-    'examPickMore', 'examPickChosenBox', 'examPickChosen'
+    'examPickMore', 'examPickChosenBox', 'examPickChosen',
+    'aboutCard', 'usageCard', 'aboutWxMailLink', 'aboutProjectUrl', 'footerFeedbackLink'
   ];
   ids.forEach(function (id) { els[id] = document.getElementById(id); });
 }
@@ -4341,6 +4842,17 @@ function bindEvents() {
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
     b.addEventListener('click', function () { switchView(b.dataset.view); });
   });
+
+  if (els.footerFeedbackLink) {
+    els.footerFeedbackLink.addEventListener('click', function (e) { e.preventDefault(); openFeedbackSection(); });
+  }
+  if (els.aboutCard) {
+    els.aboutCard.addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-copy-text]');
+      if (!btn) return;
+      copyFeedbackText(btn.dataset.copyText, btn.dataset.copyLabel || '内容');
+    });
+  }
 
   els.mode.addEventListener('change', startSession);
   els.restart.addEventListener('click', startSession);
@@ -4355,7 +4867,10 @@ function bindEvents() {
     });
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') closeJumpMissingDialog();
+    if (e.key !== 'Escape') return;
+    if (els.examSheetOverlay && !els.examSheetOverlay.hidden) { closeExamSheet(); return; }
+    if (els.examSubmitOverlay && !els.examSubmitOverlay.hidden) { closeExamSubmitDialog(); return; }
+    closeJumpMissingDialog();
   });
   els.searchBtn.addEventListener('click', searchBank);
   els.searchInput.addEventListener('keydown', function (e) {
@@ -4490,6 +5005,49 @@ function bindEvents() {
       if (e.key === 'Enter') { e.preventDefault(); jumpExamQuestion(); }
     });
     els.examSubmitBtn.addEventListener('click', requestSubmitExam);
+    els.examSheetBtn.addEventListener('click', openExamSheet);
+    els.examSheetClose.addEventListener('click', closeExamSheet);
+    els.examSheetContinue.addEventListener('click', closeExamSheet);
+    els.examSheetOverlay.addEventListener('click', function (e) {
+      if (e.target === els.examSheetOverlay) closeExamSheet();
+    });
+    els.examSheetGrid.addEventListener('click', function (e) {
+      const cell = e.target.closest('[data-exam-sheet-index]');
+      if (!cell) return;
+      const data = examStateData();
+      if (!data.draft || !data.qs.length) return;
+      const idx = Number(cell.dataset.examSheetIndex);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= data.qs.length) return;
+      data.draft.currentIndex = idx;
+      saveBank();
+      closeExamSheet();
+      if (state.exam.paper) scrollToPaperQuestion(idx);
+      else renderExamQuestion();
+    });
+    els.examSheetSubmit.addEventListener('click', function () {
+      closeExamSheet();
+      requestSubmitExam();
+    });
+    els.examSubmitCancel.addEventListener('click', closeExamSubmitDialog);
+    els.examSubmitOverlay.addEventListener('click', function (e) {
+      if (e.target === els.examSubmitOverlay) closeExamSubmitDialog();
+    });
+    els.examSubmitConfirm.addEventListener('click', function () {
+      closeExamSubmitDialog();
+      finalizeExam(false);
+    });
+    if (els.examPaperToggle) els.examPaperToggle.addEventListener('click', toggleExamPaper);
+    if (els.examPaperView) {
+      els.examPaperView.addEventListener('click', handleExamPaperClick);
+      els.examPaperView.addEventListener('input', handleExamPaperInput);
+    }
+    window.addEventListener('scroll', function () {
+      if (examPaperScrollRaf) return;
+      examPaperScrollRaf = requestAnimationFrame(function () {
+        examPaperScrollRaf = 0;
+        syncExamPaperCurrentFromScroll();
+      });
+    }, { passive: true });
     els.examResult.addEventListener('click', handleExamResultAction);
     els.examDetail.addEventListener('click', handleExamDetailAction);
   }
@@ -4594,6 +5152,7 @@ function bindEvents() {
 async function init() {
   cacheEls();
   bindEvents();
+  initFeedbackLinks();
   syncPracticeSearchScopeUI();
   state.bank = await loadBankAsync();
   if (!Array.isArray(state.bank.exams)) state.bank.exams = [];
