@@ -1,6 +1,6 @@
 /* DXTK Offline Quiz service worker — 应用壳离线缓存。
    只缓存应用自身文件；题库与练习记录始终保存在页面 localStorage，不经过这里。 */
-const CACHE = 'dxtk-quiz-shell-v1.2.0';
+const CACHE = 'dxtk-quiz-shell-v1.2.1';
 const SHELL = [
   './',
   './index.html',
