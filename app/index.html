@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<title>信息技术 · 离线刷题器 v1.2.0</title>
+<title>信息技术 · 离线刷题器 v1.2.1</title>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -447,12 +447,12 @@
   .tag.good { background: var(--good-soft); color: var(--good); }
   .exam-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
   .exam-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; font-size: 12px; color: var(--muted); font-weight: 600; }
-  .exam-field input, .exam-field select {
+  .exam-field input, .exam-field select, .exam-field textarea {
     width: 100%; padding: 9px 11px; border: 1px solid var(--line);
     border-radius: 10px; background: var(--card); color: var(--ink);
     outline: none; font-size: 14px; font-weight: 400;
   }
-  .exam-field input:focus, .exam-field select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .exam-field input:focus, .exam-field select:focus, .exam-field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .exam-range-wide { grid-column: 1 / -1; }
   .exam-range { display: flex; align-items: flex-end; gap: 8px; }
   .exam-range .exam-field { flex: 1; }
@@ -832,8 +832,35 @@
             <input id="examCount" type="number" min="0" step="1" inputmode="numeric" value="0">
           </label>
           <label class="exam-field">
-            <span>考试总时长（分钟）</span>
-            <input id="examDuration" type="number" min="1" max="600" step="1" inputmode="numeric" value="60">
+            <span>考试总时长（分钟，0 表示不限时）</span>
+            <input id="examDuration" type="number" min="0" max="600" step="1" inputmode="numeric" value="60">
+          </label>
+          <label class="exam-field">
+            <span>每阶段题数（0 表示不分段）</span>
+            <input id="examStageSize" type="number" min="0" max="5000" step="1" inputmode="numeric" value="10">
+          </label>
+          <label class="exam-field">
+            <span>每阶段限时（分钟，0 表示不限时）</span>
+            <input id="examStageDuration" type="number" min="0" max="600" step="1" inputmode="numeric" value="8">
+          </label>
+          <label class="exam-field">
+            <span>阶段超时处理</span>
+            <select id="examStageTimeout">
+              <option value="finish">立即结束整场测试</option>
+              <option value="checkpoint">自动记录本阶段并继续</option>
+              <option value="warn">仅提醒，允许继续</option>
+            </select>
+          </label>
+          <label class="exam-field exam-range-wide">
+            <span>等第规则（每行一个等第：名称,最低分；从高到低）</span>
+            <textarea id="examGradeRules" rows="4">优秀,90
+良好,80
+及格,60
+不及格,0</textarea>
+          </label>
+          <label class="exam-field">
+            <span>等第分数依据</span>
+            <select id="examGradeBasis"><option value="score">实际得分</option><option value="percent">得分率（百分比）</option></select>
           </label>
           <label class="exam-field">
             <span>满分</span>
@@ -918,10 +945,12 @@
       <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="examSubmitTitle">
         <h2 id="examSubmitTitle">确认交卷</h2>
         <p class="modal-detail" id="examSubmitSummary"></p>
-        <p class="modal-text">交卷后不能修改答案，未作答题目将按错误计分。</p>
-        <div class="modal-actions exam-submit-actions">
-          <button id="examSubmitCancel" class="btn ghost" type="button">继续作答</button>
-          <button id="examSubmitConfirm" class="btn primary" type="button">确认交卷</button>
+        <div id="examSubmitPreview" class="modal-text"></div>
+        <p class="modal-text">你可以结束整场测试，也可以提交当前阶段并继续。阶段成绩会单独记录，最终仍会生成整场测试总成绩。</p>
+        <div class="modal-actions exam-submit-actions" style="flex-wrap:wrap">
+          <button id="examSubmitCancel" class="btn ghost" type="button">返回继续作答</button>
+          <button id="examStageConfirm" class="btn ghost" type="button">提交本阶段并继续</button>
+          <button id="examSubmitConfirm" class="btn primary" type="button">结束测试并交卷</button>
         </div>
       </div>
     </div>
@@ -3078,15 +3107,52 @@ function applyExamStats(q, correct) {
 }
 
 function examRemainingSec(draft) {
-  if (!draft) return 0;
+  if (!draft || !(Number(draft.durationSec) > 0)) return Infinity;
   const end = Number(draft.startedAt || 0) + Number(draft.durationSec || 0) * 1000;
   return Math.max(0, Math.ceil((end - Date.now()) / 1000));
+}
+function examStageRemainingSec(draft) {
+  if (!draft || !(Number(draft.stageDurationSec) > 0) || !(Number(draft.stageSize) > 0)) return Infinity;
+  if (Number(draft.lastCheckpointIndex || 0) >= (draft.questionIds || []).length) return Infinity;
+  const idx = Math.max(0, Number(draft.currentIndex) || 0);
+  const stage = Math.floor(idx / draft.stageSize);
+  draft.stageStartedAtByIndex = draft.stageStartedAtByIndex || {};
+  if (!Number(draft.stageStartedAtByIndex[stage])) {
+    draft.stageStartedAtByIndex[stage] = Date.now(); draft.stageIndex = stage; saveBank();
+  }
+  draft.stageIndex = stage;
+  return Math.max(0, Math.ceil((Number(draft.stageStartedAtByIndex[stage]) + draft.stageDurationSec * 1000 - Date.now()) / 1000));
+}
+function parseExamGradeRules(raw) {
+  const lines = String(raw || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  const rules = [];
+  for (const line of lines) {
+    const parts = line.split(','); const name = (parts[0] || '').trim(); const min = Number((parts[1] || '').trim());
+    if (!name || parts.length !== 2 || !Number.isFinite(min) || min < 0 || min > 1000) return null;
+    rules.push({ name: name, min: min });
+  }
+  if (!rules.length || rules[rules.length - 1].min !== 0) return null;
+  for (let i=1;i<rules.length;i++) if (rules[i-1].min <= rules[i].min) return null;
+  return rules;
+}
+function examGradeFor(score, fullScore, draftOrExam) {
+  const rules = draftOrExam && Array.isArray(draftOrExam.gradeRules) ? draftOrExam.gradeRules : [];
+  const value = draftOrExam && draftOrExam.gradeBasis === 'percent' ? (fullScore ? score / fullScore * 100 : 0) : score;
+  const rule = rules.find(r => value >= Number(r.min));
+  return rule ? rule.name : '未评级';
+}
+function examLiveStats(draft, qs) {
+  let answered=0, correct=0;
+  qs.forEach(q => { const a=examAnswerOf(draft,q); if(hasExamAnswer(q,a)){answered++; if(isExamAnswerCorrect(q,a,draft)) correct++;} });
+  const score = qs.length ? Math.round(correct / qs.length * Number(draft.fullScore || 100) * 10) / 10 : 0;
+  return { total: qs.length, answered: answered, correct: correct, wrong: answered-correct, unanswered: qs.length-answered, score: score, rate: qs.length ? correct/qs.length*100 : 0 };
 }
 
 function examElapsedSec(draft) {
   if (!draft) return 0;
   const total = Number(draft.durationSec || 0);
-  return Math.max(0, Math.min(total, Math.floor((Date.now() - Number(draft.startedAt || 0)) / 1000)));
+  const elapsed = Math.max(0, Math.floor((Date.now() - Number(draft.startedAt || 0)) / 1000));
+  return total > 0 ? Math.min(total, elapsed) : elapsed;
 }
 
 function clearExamTimer() {
@@ -3100,14 +3166,22 @@ function updateExamTimerUI() {
   const draft = state.bank.examDraft;
   if (!draft) return;
   const remaining = examRemainingSec(draft);
+  const stageRemaining = examStageRemainingSec(draft);
   const elapsed = examElapsedSec(draft);
   if (els.examTimer) {
-    els.examTimer.textContent = '已用 ' + formatDuration(elapsed) +
-      ' · 剩余 ' + formatDuration(remaining) +
-      ' · 总时长 ' + formatDuration(draft.durationSec);
-    els.examTimer.classList.toggle('urgent', remaining > 0 && remaining <= 300);
+    const totalText = Number(draft.durationSec) > 0 ? '总剩余 ' + formatDuration(remaining) : '总时长不限';
+    const stageText = Number(draft.stageDurationSec) > 0 && Number(draft.stageSize) > 0 ? ' · 本阶段剩余 ' + formatDuration(stageRemaining) : '';
+    els.examTimer.textContent = '已用 ' + formatDuration(elapsed) + ' · ' + totalText + stageText;
+    els.examTimer.classList.toggle('urgent', (remaining > 0 && remaining <= 300) || (stageRemaining > 0 && stageRemaining <= 60));
   }
-  if (remaining <= 0) finalizeExam(true);
+  if (remaining <= 0) { finalizeExam(true); return; }
+  if (stageRemaining <= 0 && Number.isFinite(stageRemaining)) {
+    if (draft.stageTimeout === 'finish') { finalizeExam(true); return; }
+    if (draft.stageTimeout === 'checkpoint') { checkpointExamStage(true); return; }
+    draft.stageWarnedByIndex = draft.stageWarnedByIndex || {};
+    const currentStage = Math.floor((Number(draft.currentIndex)||0) / Math.max(1, Number(draft.stageSize)||1));
+    if (!draft.stageWarnedByIndex[currentStage]) { draft.stageWarnedByIndex[currentStage] = true; saveBank(); toast('本阶段时间已到，你可以继续作答'); }
+  }
 }
 
 function startExamTimer() {
@@ -3738,11 +3812,17 @@ function startExam() {
     els.examSetupReport.textContent = built.error;
     return;
   }
-  const durationMin = Number(String(els.examDuration.value || '').trim());
-  if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 600) {
-    els.examSetupReport.textContent = '考试总时长必须是 1 至 600 分钟的整数。';
-    return;
+  const durationMin = Number(String(els.examDuration.value || '0').trim());
+  const stageSize = Number(String(els.examStageSize.value || '0').trim());
+  const stageDurationMin = Number(String(els.examStageDuration.value || '0').trim());
+  if (!Number.isInteger(durationMin) || durationMin < 0 || durationMin > 600) {
+    els.examSetupReport.textContent = '考试总时长必须是 0 至 600 分钟的整数，0 表示不限时。'; return;
   }
+  if (!Number.isInteger(stageSize) || stageSize < 0 || !Number.isInteger(stageDurationMin) || stageDurationMin < 0 || stageDurationMin > 600) {
+    els.examSetupReport.textContent = '阶段题数与阶段限时必须为非负整数。'; return;
+  }
+  const gradeRules = parseExamGradeRules(els.examGradeRules.value);
+  if (!gradeRules) { els.examSetupReport.textContent = '等第规则格式有误：请按“名称,最低分”逐行填写，分数线从高到低且最后一档为 0。'; return; }
   const fullScore = Number(String(els.examFullScore.value || '').trim());
   if (!Number.isFinite(fullScore) || fullScore <= 0 || fullScore > 1000) {
     els.examSetupReport.textContent = '满分必须大于 0 且不超过 1000。';
@@ -3756,6 +3836,16 @@ function startExam() {
     id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
     startedAt: Date.now(),
     durationSec: durationMin * 60,
+    stageSize: stageSize,
+    stageDurationSec: stageDurationMin * 60,
+    stageTimeout: els.examStageTimeout.value,
+    stageStartedAt: Date.now(),
+    stageStartedAtByIndex: { '0': Date.now() },
+    stageIndex: 0,
+    stageCheckpoints: [],
+    lastCheckpointIndex: 0,
+    gradeRules: gradeRules,
+    gradeBasis: els.examGradeBasis.value,
     fullScore: Math.round(fullScore * 100) / 100,
     scopeLabel: built.label,
     questionIds: built.questions.map(function (q) { return q.id; }),
@@ -3771,7 +3861,7 @@ function startExam() {
   flushSave();
   switchView('exam');
   startExamTimer();
-  toast('考试开始，时间到会自动交卷');
+  toast(durationMin ? '测试开始，总时长到期将自动交卷' : '测试开始');
 }
 
 function resumeExam() {
@@ -4205,10 +4295,15 @@ function openExamSubmitDialog() {
   if (!data.draft || !data.qs.length || !els.examSubmitOverlay) return;
   const stats = examAnsweredStats(data);
   if (els.examSubmitSummary) {
-    els.examSubmitSummary.textContent = stats.unanswered
-      ? '共 ' + stats.total + ' 题，已答 ' + stats.answered + ' 题，还有 ' + stats.unanswered + ' 题未作答，将按错误计分。'
-      : '共 ' + stats.total + ' 题，全部已作答。';
+    els.examSubmitSummary.textContent = '当前共 ' + stats.total + ' 题，已答 ' + stats.answered + ' 题，未答 ' + stats.unanswered + ' 题。';
   }
+  if (els.examSubmitPreview) {
+    const live = examLiveStats(data.draft, data.qs);
+    const grade = examGradeFor(live.score, data.draft.fullScore, data.draft);
+    els.examSubmitPreview.innerHTML = '<b>如果现在结束测试</b><br>预计得分：' + esc(formatExamScore(live.score)) + ' / ' + esc(data.draft.fullScore) +
+      ' · 正确率：' + live.rate.toFixed(1) + '% · 预计等第：' + esc(grade) + '<br>答对 ' + live.correct + ' · 答错 ' + live.wrong + ' · 未答 ' + live.unanswered;
+  }
+  if (els.examStageConfirm) els.examStageConfirm.disabled = !Number(data.draft.stageSize) || data.draft.lastCheckpointIndex >= data.qs.length;
   els.examSubmitOverlay.hidden = false;
 }
 
@@ -4220,6 +4315,31 @@ function requestSubmitExam() {
   const data = examStateData();
   if (!data.draft || !data.qs.length) return;
   openExamSubmitDialog();
+}
+
+function checkpointExamStage(auto) {
+  const draft = state.bank.examDraft; if (!draft) return;
+  const data = examStateData();
+  const start = Math.max(0, Number(draft.lastCheckpointIndex)||0);
+  const stageSize = Math.max(1, Number(draft.stageSize)||1);
+  const end = auto && stageSize > 1
+    ? Math.min(data.qs.length, (Math.floor(data.index / stageSize) + 1) * stageSize)
+    : Math.min(data.qs.length, Math.max(start, data.index + 1));
+  if (end <= start) { if (!auto) toast('当前阶段没有新的题目可提交'); return; }
+  const subset = data.qs.slice(start, end);
+  const stats = examLiveStats(draft, subset);
+  const activeStage = Math.floor(data.index / Math.max(1, Number(draft.stageSize)||1));
+  const activeStageStart = Number(draft.stageStartedAtByIndex && draft.stageStartedAtByIndex[activeStage]) || Number(draft.startedAt) || Date.now();
+  draft.stageCheckpoints = Array.isArray(draft.stageCheckpoints) ? draft.stageCheckpoints : [];
+  draft.stageCheckpoints.push({ stage: draft.stageCheckpoints.length + 1, from: start + 1, to: end, submittedAt: Date.now(), elapsedSec: Math.max(0, Math.floor((Date.now()-activeStageStart)/1000)), score: stats.score, total: stats.total, correct: stats.correct, wrong: stats.wrong, unanswered: stats.unanswered, rate: stats.rate, auto: !!auto });
+  draft.lastCheckpointIndex = end;
+  draft.stageStartedAtByIndex = draft.stageStartedAtByIndex || {};
+  const nextStage = Math.floor(end / Math.max(1, Number(draft.stageSize)||1));
+  if (!draft.stageStartedAtByIndex[nextStage]) draft.stageStartedAtByIndex[nextStage] = Date.now();
+  draft.stageIndex = nextStage;
+  saveBank(); flushSave(); closeExamSubmitDialog();
+  if (end >= data.qs.length) { toast('所有题目已进入阶段记录；你仍可结束测试生成总成绩'); }
+  else { draft.currentIndex = end; renderExamQuestion(); toast(auto ? '阶段时间到，已自动记录并继续' : '本阶段成绩已记录，可以继续测试'); }
 }
 
 function finalizeExam(timeUp, opts) {
@@ -4279,8 +4399,8 @@ function finalizeExam(timeUp, opts) {
 
   const total = items.length;
   const wrongCount = total - correctCount;
-  const elapsedSec = Math.max(0, Math.min(Number(draft.durationSec) || 0,
-    Math.floor((now - Number(draft.startedAt || now)) / 1000)));
+  const rawElapsedSec = Math.max(0, Math.floor((now - Number(draft.startedAt || now)) / 1000));
+  const elapsedSec = Number(draft.durationSec) > 0 ? Math.min(Number(draft.durationSec), rawElapsedSec) : rawElapsedSec;
   const fullScore = Number(draft.fullScore) > 0 ? Number(draft.fullScore) : 100;
   const score = total ? Math.round(correctCount / total * fullScore * 10) / 10 : 0;
   const exam = {
@@ -4296,6 +4416,10 @@ function finalizeExam(timeUp, opts) {
     wrong: wrongCount,
     unanswered: unanswered,
     timeUp: !!timeUp,
+    gradeRules: Array.isArray(draft.gradeRules) ? draft.gradeRules : [],
+    gradeBasis: draft.gradeBasis || 'score',
+    grade: examGradeFor(score, fullScore, draft),
+    stageCheckpoints: Array.isArray(draft.stageCheckpoints) ? draft.stageCheckpoints : [],
     scopeLabel: draft.scopeLabel || '',
     items: items
   };
@@ -4334,7 +4458,8 @@ function renderExamSetup() {
     els.examDraftBanner.innerHTML =
       '<div><b>有一场进行中的考试</b>' +
       '<div class="exam-hint">开始于 ' + esc(formatExamDateTime(draft.startedAt)) +
-      ' · ' + qs.length + ' 题 · 总时长 ' + formatDuration(draft.durationSec) + '</div></div>' +
+      ' · ' + qs.length + ' 题 · 总时长 ' + (Number(draft.durationSec) > 0 ? formatDuration(draft.durationSec) : '不限时') +
+      (Number(draft.stageSize) > 0 ? ' · 每 ' + draft.stageSize + ' 题一阶段' : '') + '</div></div>' +
       '<div class="row">' +
       '<button class="btn primary" data-exam-action="resume"' + (qs.length ? '' : ' disabled') + '>继续考试</button>' +
       '<button class="btn ghost danger-text" data-exam-action="discard">放弃</button>' +
@@ -4354,7 +4479,7 @@ function renderExamSetup() {
     return '<div class="exam-history-item">' +
       '<div>' +
       '<div><span class="exam-history-score">' + esc(formatExamScore(ex.score)) + ' / ' + esc(ex.fullScore) + '</span> ' +
-      '<span class="muted small">' + (ex.timeUp ? '超时自动交卷' : '已交卷') + '</span></div>' +
+      '<span class="muted small">' + (ex.timeUp ? '超时自动交卷' : '已交卷') + (ex.grade ? ' · ' + esc(ex.grade) : '') + '</span></div>' +
       '<div class="exam-history-meta">' + esc(formatExamDateTime(ex.finishedAt)) + ' · ' +
       Number(ex.total) + ' 题 · 对 ' + Number(ex.correct) + ' · 错 ' + wrongAnswered +
       (Number(ex.unanswered) ? ' · 未答 ' + Number(ex.unanswered) : '') +
@@ -4404,13 +4529,14 @@ function renderExamResult() {
     '<div class="summary">' +
     '<div class="big">考试完成</div>' +
     '<div class="rate">' + esc(score) + '</div>' +
-    '<p class="muted">得分 ' + esc(score) + ' / ' + esc(exam.fullScore) + '</p>' +
-    '<p class="muted">答对 ' + Number(exam.correct) + ' · 答错 ' + wrongAnswered +
+    '<p class="muted">得分 ' + esc(score) + ' / ' + esc(exam.fullScore) + ' · 等第：' + esc(exam.grade || '未评级') + '</p>' +
+    '<p class="muted">正确率 ' + (Number(exam.total) ? (Number(exam.correct) / Number(exam.total) * 100).toFixed(1) : '0.0') + '% · 答对 ' + Number(exam.correct) + ' · 答错 ' + wrongAnswered +
     (Number(exam.unanswered) ? ' · 未答 ' + Number(exam.unanswered) : '') + '</p>' +
     '<p class="muted">用时 ' + formatDuration(exam.elapsedSec) + ' / 限时 ' + formatDuration(exam.durationSec) +
     (exam.timeUp ? ' · 时间到自动交卷' : '') + '</p>' +
     '<p class="muted small">范围：' + esc(exam.scopeLabel || '') + '</p>' +
-    '<p class="exam-result-note">本场题目与选项顺序已随机打乱；考试错题已计入错题本。</p>' +
+    '<p class="exam-result-note">本场题目与选项顺序已随机打乱；错题已计入错题本。</p>' +
+    (exam.stageCheckpoints && exam.stageCheckpoints.length ? '<div class="exam-result-note"><b>阶段记录</b>' + exam.stageCheckpoints.map(cp => '<div>第 ' + cp.stage + ' 阶段（第 ' + cp.from + '–' + cp.to + ' 题）：' + formatExamScore(cp.score) + ' 分 · 正确率 ' + Number(cp.rate).toFixed(1) + '% · 用时 ' + formatDuration(cp.elapsedSec) + (cp.auto ? ' · 自动记录' : '') + '</div>').join('') + '</div>' : '') +
     '<div class="row">' +
     '<button class="btn primary" data-exam-action="detail">查看考试详情</button>' +
     '<button class="btn ghost" data-exam-action="again">再考一次</button>' +
@@ -5103,7 +5229,7 @@ function cacheEls() {
     'jumpMissingOverlay', 'jumpMissingDetail', 'jumpMissingText', 'jumpMissingClose',
     'examSetup', 'examRunning', 'examResult', 'examDetail', 'examDraftBanner', 'examScope',
     'examRangeWrap', 'examRangeFrom', 'examRangeTo', 'examTypes', 'examTypesWrap', 'examCount', 'examDuration',
-    'examFullScore', 'examStartBtn', 'examSetupReport', 'examHistory', 'examTimer', 'examProgress',
+    'examFullScore', 'examStageSize', 'examStageDuration', 'examStageTimeout', 'examGradeRules', 'examGradeBasis', 'examSubmitPreview', 'examStageConfirm', 'examStartBtn', 'examSetupReport', 'examHistory', 'examTimer', 'examProgress',
     'examTypeBadge', 'examMeta', 'examStem', 'examQuestionCard', 'examPaperView', 'examPaperToggle',
     'examOptions', 'examFillWrap', 'examFillInput',
     'examPrev', 'examNext', 'examSubmitBtn', 'examJumpIndex', 'examJumpBtn', 'examProgressBar',
@@ -5317,9 +5443,9 @@ function bindEvents() {
       if (e.target === els.examSubmitOverlay) closeExamSubmitDialog();
     });
     els.examSubmitConfirm.addEventListener('click', function () {
-      closeExamSubmitDialog();
-      finalizeExam(false);
+      closeExamSubmitDialog(); finalizeExam(false);
     });
+    if (els.examStageConfirm) els.examStageConfirm.addEventListener('click', function () { checkpointExamStage(false); });
     if (els.examPaperToggle) els.examPaperToggle.addEventListener('click', toggleExamPaper);
     if (els.examPaperView) {
       els.examPaperView.addEventListener('click', handleExamPaperClick);
