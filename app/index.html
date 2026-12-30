@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
-<title>刷题器 v1.4.0</title>
+<title>刷题器 v1.4.1</title>
 <style>
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -537,6 +537,24 @@
   .exam-submit-actions { gap: 10px; }
   .exam-history-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
   .exam-history-item:last-child { border-bottom: 0; }
+  .exam-history-tools { display: grid; gap: 10px; margin: 12px 0 16px; }
+  .exam-history-search, .exam-history-filter { display: grid; gap: 5px; min-width: 0; }
+  .exam-history-search span, .exam-history-filter span { color: var(--muted); font-size: 12px; }
+  .exam-history-search input, .exam-history-filter select { width: 100%; min-width: 0; }
+  .exam-history-bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+  .exam-history-bulk > span, .exam-history-count { color: var(--muted); font-size: 12px; }
+  .exam-history-item { align-items: flex-start; }
+  .exam-history-select { padding-top: 5px; }
+  .exam-history-main { flex: 1 1 220px; min-width: 0; }
+  .exam-history-title { font-weight: 700; margin-bottom: 4px; overflow-wrap: anywhere; }
+  .exam-history-note { color: var(--muted); font-size: 12px; margin-top: 5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .exam-history-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .exam-history-tag { border: 1px solid var(--line); border-radius: 999px; padding: 2px 8px; color: var(--muted); font-size: 11px; }
+  .exam-history-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+  .sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  .exam-history-item[hidden] { display: none !important; }
+  @media (min-width: 640px) { .exam-history-tools { grid-template-columns: minmax(180px, 1fr) minmax(150px, .55fr); } .exam-history-bulk, .exam-history-count { grid-column: 1 / -1; } }
+
   .exam-history-score { font-weight: 700; color: var(--accent-strong); }
   .exam-history-meta { font-size: 12px; color: var(--muted); }
   .exam-result-note { margin-top: 10px; font-size: 12px; color: var(--muted); }
@@ -1158,7 +1176,7 @@
         <div class="report" id="examSetupReport"></div>
       </div>
       <div class="card">
-        <h2>考试记录</h2>
+        <h2>考试管理</h2>
         <div id="examHistory"></div>
       </div>
     </div>
@@ -1269,6 +1287,18 @@
       <h2>掌握度</h2>
       <div id="mastery"></div>
     </div>
+    <div class="card" id="dataToolsCard">
+      <h2>数据工具</h2>
+      <p class="muted small">题库质量检测、导入版本对比、考试成绩分析与记录导出。</p>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn ghost" type="button" data-data-tool="quality">题库质量检测</button>
+        <button class="btn ghost" type="button" data-data-tool="diff">题库更新对比</button>
+        <button class="btn ghost" type="button" data-data-tool="exam-analysis">考试成绩分析</button>
+        <button class="btn ghost" type="button" data-data-tool="exam-json">导出考试记录 JSON</button>
+        <button class="btn ghost" type="button" data-data-tool="exam-csv">导出考试成绩 CSV</button>
+      </div>
+      <div id="dataToolsResult" class="report" style="margin-top:12px"></div>
+    </div>
   </section>
 
   <section id="view-learning" class="view">
@@ -1307,6 +1337,15 @@
 
 
   <section id="view-review" class="view">
+    <div class="card" id="wrongReviewPlan">
+      <h2>错题复习计划</h2>
+      <p class="muted small">按错题记录与到期时序安排复习。系统不会自动改变题目掌握状态；完成练习后仍按原有规则更新统计。</p>
+      <div id="wrongReviewPlanInfo"></div>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="btn primary" type="button" data-data-tool="start-wrong-review">开始错题复习</button>
+        <button class="btn ghost" type="button" data-data-tool="start-due-review">复习到期题目</button>
+      </div>
+    </div>
     <div class="card">
       <h2>创建复习任务（复习序列）</h2>
       <p class="muted small">设置任意时间段内的复习任务，例如「今日完成 100 道考查计算机原理的题」：选择对应标签、题目数量和起止时间，系统会从标签内选取题目主动推送，并在首页显示进度。若数量超过当前标签可提供的题目数，或时间段无效，将弹窗提示「该要求无解，需求无效」。</p>
@@ -1685,7 +1724,7 @@ const state = {
   selected: new Set(),
   session: { right: 0, wrong: 0, revealed: 0 },
   view: 'practice',
-  exam: { view: 'setup', paper: false, resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false },
+  exam: { view: 'setup', paper: false, resultId: null, detailFilter: 'wrong', picked: new Set(), pickMode: 'question', pickLimit: 80, pickNumberQuery: '', pickNumberError: '', pickRangeFrom: '', pickRangeTo: '', pickRangeError: '', pickRangeApplied: false, historySearch: '', historyTag: '', historySelected: new Set() },
   activeTaskId: null
 };
 
@@ -2303,6 +2342,10 @@ function judgeOfStrict(v) {
 function splitAnswerTokens(v) {
   let s = String(v == null ? '' : v).trim();
   if (!s) return [];
+  // Normalize full-width Latin option keys (Ａ–Ｈ / ａ–ｈ) before matching.
+  s = s.replace(/[Ａ-Ｈａ-ｈ]/g, function (ch) {
+    return String.fromCharCode(ch.charCodeAt(0) - 0xFEE0);
+  });
   s = s.replace(/^(正确答案|参考答案|标准答案|答案)\s*[:：]\s*/, '');
   if (/^[A-H]{2,8}$/.test(s)) return s.split('');
   if (/^[A-Ha-h](?:[\s,，、;；/|]+[A-Ha-h])+$/.test(s)) {
@@ -2719,7 +2762,7 @@ const RE_QNUM = /^\s*(?:第\s*)?(\d{1,4})\s*[.、．)）]\s*(.*)$/;
 const RE_OPT1 = /^\s*([A-Ha-h])\s*[.、．)）:：]\s*(.*)$/;
 const RE_OPT2 = /^\s*[（(]\s*([A-Ha-h])\s*[)）]\s*[.、．:：]?\s*(.*)$/;
 const RE_TYPE = /^[【\[（(]\s*(单选题?|多选题?|判断题?|填空题?|选择题)\s*[】\]）)]\s*(.*)$/;
-const RE_ANS = /^\s*(?:[【\[]\s*(?:正确答案|参考答案|标准答案|答案)\s*[】\]]\s*[:：]?|(?:正确答案|参考答案|标准答案|答案)\s*[:：])\s*(.*)$/;
+const RE_ANS = /^\s*(?:[【\[]\s*(?:正确答案|参考答案|标准答案|答案)\s*[】\]]\s*[:：;；]?|(?:正确答案|参考答案|标准答案|答案)\s*[:：;；])\s*(.*)$/;
 const RE_ANS_LABEL = /^\s*(?:正确答案|参考答案|标准答案|答案)\s*$/;
 const RE_ANA = /^\s*(?:[【\[]\s*(?:解析|分析|解答|答案解析|考点|说明)\s*[】\]]\s*[:：]?|(?:解析|分析|解答|答案解析|考点|说明)\s*[:：])\s*(.*)$/;
 const RE_ANA_LABEL = /^\s*(?:解析|分析|解答|答案解析|考点|说明)\s*$/;
@@ -2781,7 +2824,15 @@ function feedLine(q, line) {
     return;
   }
 
-  const om = line.match(RE_OPT1) || line.match(RE_OPT2);
+  let om = line.match(RE_OPT1) || line.match(RE_OPT2);
+  // Word documents sometimes store option letters without punctuation
+  // (for example, "A人民"). Accept only the next expected letter while
+  // parsing the stem/options phase, avoiding false matches in ordinary prose.
+  if (!om && (q.phase === 'stem' || q.phase === 'options') && q.stem.length) {
+    const bare = line.match(/^\s*([A-Ha-h])\s*(.+)$/);
+    const expected = String.fromCharCode(65 + q.options.length);
+    if (bare && bare[1].toUpperCase() === expected) om = bare;
+  }
   if (om && q.phase !== 'analysis') {
     q.phase = 'options';
     q.options.push({ key: om[1].toUpperCase(), text: (om[2] || '').trim() });
@@ -2903,6 +2954,11 @@ function parseTextToQuestions(text) {
       if (inStem) {
         if (!cur.stem.length) {
           startQuestion(num[2]);
+        } else if (looksLikeQuestionStart(lines, i)) {
+          // A new numbered question can follow a stem that never acquired
+          // recognizable options. Do not absorb the next question into it.
+          flush();
+          startQuestion(num[2]);
         } else {
           feedLine(cur, line);
         }
@@ -3023,6 +3079,7 @@ function replaceCollectorSnapshot(list, collection) {
 
 function mergeQuestions(list) {
   const bank = state.bank.questions;
+  const beforeSnapshot = new Map(bank.map(function (q) { return [String(q.sourceKey || q.id), exactQuestionSignature(q)]; }));
   const byId = new Map(bank.map(function (q) { return [q.id, q]; }));
   const bySourceKey = new Map();
   const legacyBySig = new Map();
@@ -3098,6 +3155,16 @@ function mergeQuestions(list) {
   sortBySourceOrdinal(bank);
   cachedBankPageSize = Number(state.bank.collection && state.bank.collection.pageSize) || 0;
   state.bank.updatedAt = new Date().toISOString();
+  const afterSnapshot = new Map(bank.map(function (q) { return [String(q.sourceKey || q.id), exactQuestionSignature(q)]; }));
+  let changed = 0;
+  beforeSnapshot.forEach(function (sig, id) { if (afterSnapshot.has(id) && afterSnapshot.get(id) !== sig) changed++; });
+  let removed = 0;
+  beforeSnapshot.forEach(function (_, id) { if (!afterSnapshot.has(id)) removed++; });
+  state.bank.lastImportDiff = {
+    at: Date.now(), before: beforeSnapshot.size, after: afterSnapshot.size,
+    added: added, updated: updated, changed: changed, removed: removed, skipped: skipped,
+    note: '基于本次导入前后的题目身份与内容签名比较；未因未出现在导入文件中而自动删除题目。'
+  };
   return { added: added, updated: updated, skipped: skipped };
 }
 
@@ -5655,6 +5722,9 @@ function finalizeExam(timeUp, opts) {
   const score = total ? Math.round(earnedFraction / total * fullScore * 10) / 10 : 0;
   const exam = {
     id: 'e' + now.toString(36) + Math.random().toString(36).slice(2, 6),
+    title: '考试 ' + formatExamDateTime(now),
+    note: '',
+    tags: [],
     startedAt: Number(draft.startedAt) || now,
     finishedAt: now,
     durationSec: Number(draft.durationSec) || 0,
@@ -5676,7 +5746,6 @@ function finalizeExam(timeUp, opts) {
 
   state.bank.exams = Array.isArray(state.bank.exams) ? state.bank.exams : [];
   state.bank.exams.unshift(exam);
-  if (state.bank.exams.length > 50) state.bank.exams.length = 50;
   state.bank.examDraft = null;
   clearExamTimer();
   state.exam.view = 'result';
@@ -5699,6 +5768,150 @@ function findExam(id) {
   return (state.bank.exams || []).find(function (e) { return e && e.id === id; }) || null;
 }
 
+function examHistoryTags(exam) {
+  return Array.from(new Set((Array.isArray(exam && exam.tags) ? exam.tags : [])
+    .map(function (x) { return String(x || '').trim().slice(0, 40); }).filter(Boolean)));
+}
+function examHistoryTitle(exam) {
+  return String(exam && exam.title || '').trim() || ('考试 ' + formatExamDateTime(exam && exam.finishedAt));
+}
+function examHistorySearchText(exam) {
+  return [examHistoryTitle(exam), exam && exam.note, exam && exam.scopeLabel,
+    exam && exam.grade, exam && exam.score, exam && exam.fullScore,
+    formatExamDateTime(exam && exam.finishedAt), examHistoryTags(exam).join(' ')].join(' ').toLowerCase();
+}
+function renderExamHistoryList() {
+  if (!els.examHistory) return;
+  const exams = Array.isArray(state.bank.exams) ? state.bank.exams : [];
+  if (!(state.exam.historySelected instanceof Set)) state.exam.historySelected = new Set();
+  const selected = state.exam.historySelected;
+  const tagSet = new Set();
+  exams.forEach(function (ex) { examHistoryTags(ex).forEach(function (tag) { tagSet.add(tag); }); });
+  const tags = Array.from(tagSet).sort(function (a, b) { return a.localeCompare(b, 'zh-CN'); });
+  if (state.exam.historyTag && !tagSet.has(state.exam.historyTag)) state.exam.historyTag = '';
+  const toolbar = '<div class="exam-history-tools">' +
+    '<label class="exam-history-search"><span>搜索记录</span><input id="examHistorySearch" type="search" placeholder="名称、备注、标签、日期、成绩…" value="' + esc(state.exam.historySearch || '') + '"></label>' +
+    '<label class="exam-history-filter"><span>标签筛选</span><select id="examHistoryTagFilter"><option value="">全部标签</option>' +
+    tags.map(function (tag) { return '<option value="' + esc(tag) + '"' + (state.exam.historyTag === tag ? ' selected' : '') + '>' + esc(tag) + '</option>'; }).join('') +
+    '</select></label>' +
+    '<div class="exam-history-bulk"><span id="examHistorySelectionCount">已选 0 条</span>' +
+    '<button class="btn ghost" type="button" data-exam-bulk="select-visible">全选筛选结果</button>' +
+    '<button class="btn ghost" type="button" data-exam-bulk="clear-selection">清空选择</button>' +
+    '<button class="btn ghost" type="button" data-exam-bulk="add-tag" disabled>批量加标签</button>' +
+    '<button class="btn ghost" type="button" data-exam-bulk="remove-tag" disabled>批量移除标签</button>' +
+    '<button class="btn ghost danger-text" type="button" data-exam-bulk="delete" disabled>批量删除</button></div>' +
+    '<div class="row" style="flex-wrap:wrap;margin-top:8px"><button class="btn ghost" type="button" data-data-tool="exam-json">导出全部考试 JSON</button><button class="btn ghost" type="button" data-data-tool="exam-csv">导出成绩 CSV</button></div>' +
+    '<div class="exam-history-count" id="examHistoryCount">共 ' + exams.length + ' 条记录</div>' +
+    '</div>';
+  if (!exams.length) {
+    els.examHistory.innerHTML = toolbar + '<div class="empty" style="padding:24px 12px"><h3>暂无考试记录</h3><p>交卷后会保存在这里。</p></div>';
+    return;
+  }
+  const rows = exams.map(function (ex) {
+    const tagsForExam = examHistoryTags(ex);
+    const wrongAnswered = Math.max(0, (Number(ex.wrong) || 0) - (Number(ex.unanswered) || 0));
+    const search = examHistorySearchText(ex);
+    const title = examHistoryTitle(ex);
+    return '<div class="exam-history-item" data-exam-item="' + esc(ex.id) + '" data-exam-search="' + esc(search) + '" data-exam-tags="|' + esc(tagsForExam.join('|')) + '|">' +
+      '<label class="exam-history-select"><input type="checkbox" data-exam-select="' + esc(ex.id) + '"' + (selected.has(ex.id) ? ' checked' : '') + '><span class="sr-only">选择此考试记录</span></label>' +
+      '<div class="exam-history-main">' +
+      '<div class="exam-history-title">' + esc(title) + '</div>' +
+      '<div><span class="exam-history-score">' + esc(formatExamScore(ex.score)) + ' / ' + esc(ex.fullScore) + '</span> ' +
+      '<span class="muted small">' + (ex.timeUp ? '超时自动交卷' : '已交卷') + (ex.grade ? ' · ' + esc(ex.grade) : '') + '</span></div>' +
+      '<div class="exam-history-meta">' + esc(formatExamDateTime(ex.finishedAt)) + ' · ' +
+      Number(ex.total) + ' 题 · 对 ' + Number(ex.correct) + ' · 错 ' + wrongAnswered +
+      (Number(ex.unanswered) ? ' · 未答 ' + Number(ex.unanswered) : '') + ' · 用时 ' + formatDuration(ex.elapsedSec) + '</div>' +
+      (ex.scopeLabel ? '<div class="exam-history-meta">' + esc(ex.scopeLabel) + '</div>' : '') +
+      (ex.note ? '<div class="exam-history-note">' + esc(ex.note) + '</div>' : '') +
+      (tagsForExam.length ? '<div class="exam-history-tags">' + tagsForExam.map(function (tag) { return '<span class="exam-history-tag">' + esc(tag) + '</span>'; }).join('') + '</div>' : '') +
+      '</div>' +
+      '<div class="exam-history-actions">' +
+      '<button class="btn ghost" type="button" data-exam-history="' + esc(ex.id) + '">考试详情</button>' +
+      '<button class="btn ghost" type="button" data-exam-edit="' + esc(ex.id) + '">编辑</button>' +
+      '<button class="btn ghost danger-text" type="button" data-exam-delete="' + esc(ex.id) + '">删除</button>' +
+      '</div></div>';
+  }).join('');
+  els.examHistory.innerHTML = toolbar + '<div class="exam-history-list">' + rows + '</div>';
+  filterExamHistoryDom();
+}
+function filterExamHistoryDom() {
+  if (!els.examHistory) return;
+  const query = String(state.exam.historySearch || '').trim().toLowerCase();
+  const tag = String(state.exam.historyTag || '');
+  let visible = 0;
+  els.examHistory.querySelectorAll('[data-exam-item]').forEach(function (row) {
+    const textMatch = !query || String(row.dataset.examSearch || '').indexOf(query) >= 0;
+    const tags = String(row.dataset.examTags || '');
+    const tagMatch = !tag || tags.indexOf('|' + tag + '|') >= 0;
+    row.hidden = !(textMatch && tagMatch);
+    if (!row.hidden) visible++;
+  });
+  const count = els.examHistory.querySelector('#examHistoryCount');
+  if (count) count.textContent = '显示 ' + visible + ' / ' + (state.bank.exams || []).length + ' 条记录';
+  const selection = els.examHistory.querySelector('#examHistorySelectionCount');
+  if (selection) selection.textContent = '已选 ' + state.exam.historySelected.size + ' 条';
+  els.examHistory.querySelectorAll('[data-exam-bulk="add-tag"],[data-exam-bulk="remove-tag"],[data-exam-bulk="delete"]').forEach(function (btn) {
+    btn.disabled = !state.exam.historySelected.size;
+  });
+}
+function editExamRecord(id) {
+  const exam = findExam(id);
+  if (!exam) return;
+  const title = window.prompt('考试记录名称：', examHistoryTitle(exam));
+  if (title === null) return;
+  const note = window.prompt('备注（可留空）：', String(exam.note || ''));
+  if (note === null) return;
+  const tagsText = window.prompt('标签（多个标签用逗号或分号分隔）：', examHistoryTags(exam).join('，'));
+  if (tagsText === null) return;
+  exam.title = String(title).trim().slice(0, 80) || ('考试 ' + formatExamDateTime(exam.finishedAt));
+  exam.note = String(note).trim().slice(0, 500);
+  exam.tags = Array.from(new Set(String(tagsText).split(/[,，;；、|｜]+/).map(function (x) { return x.trim().slice(0, 40); }).filter(Boolean)));
+  saveBank();
+  renderExamHistoryList();
+  toast('考试记录已更新');
+}
+function deleteExamRecord(id) {
+  const exam = findExam(id);
+  if (!exam) return;
+  if (!window.confirm('确定删除这条考试记录吗？删除后无法恢复。')) return;
+  state.bank.exams = (state.bank.exams || []).filter(function (x) { return x.id !== id; });
+  state.exam.historySelected.delete(id);
+  if (state.exam.resultId === id) { state.exam.resultId = null; state.exam.view = 'setup'; }
+  saveBank();
+  renderExam();
+  toast('考试记录已删除');
+}
+function handleExamHistoryBulk(action) {
+  const selected = state.exam.historySelected;
+  if (action === 'clear-selection') { selected.clear(); renderExamHistoryList(); return; }
+  if (action === 'select-visible') {
+    els.examHistory.querySelectorAll('[data-exam-item]').forEach(function (row) {
+      if (!row.hidden) selected.add(row.dataset.examItem);
+    });
+    renderExamHistoryList();
+    return;
+  }
+  if (!selected.size) return;
+  const exams = (state.bank.exams || []).filter(function (x) { return selected.has(x.id); });
+  if (!exams.length) { selected.clear(); renderExamHistoryList(); return; }
+  if (action === 'delete') {
+    if (!window.confirm('确定删除选中的 ' + exams.length + ' 条考试记录吗？删除后无法恢复。')) return;
+    state.bank.exams = (state.bank.exams || []).filter(function (x) { return !selected.has(x.id); });
+    if (selected.has(state.exam.resultId)) { state.exam.resultId = null; state.exam.view = 'setup'; }
+    selected.clear(); saveBank(); renderExam(); toast('已批量删除考试记录'); return;
+  }
+  const tag = window.prompt(action === 'add-tag' ? '输入要添加的标签：' : '输入要移除的标签：');
+  if (tag === null) return;
+  const value = String(tag).trim();
+  if (!value) return;
+  exams.forEach(function (exam) {
+    const tags = examHistoryTags(exam);
+    if (action === 'add-tag') { if (!tags.includes(value)) tags.push(value); }
+    else { const idx = tags.indexOf(value); if (idx >= 0) tags.splice(idx, 1); }
+    exam.tags = tags;
+  });
+  saveBank(); renderExamHistoryList(); toast(action === 'add-tag' ? '已批量添加标签' : '已批量移除标签');
+}
 function renderExamSetup() {
   updateExamRangeVisibility();
   const draft = state.bank.examDraft;
@@ -5719,26 +5932,7 @@ function renderExamSetup() {
     els.examDraftBanner.innerHTML = '';
   }
 
-  const exams = Array.isArray(state.bank.exams) ? state.bank.exams : [];
-  if (!exams.length) {
-    els.examHistory.innerHTML = '<div class="empty" style="padding:24px 12px"><h3>暂无考试记录</h3><p>交卷后会保存在这里。</p></div>';
-    return;
-  }
-  els.examHistory.innerHTML = exams.map(function (ex) {
-    const wrongAnswered = Math.max(0, (Number(ex.wrong) || 0) - (Number(ex.unanswered) || 0));
-    return '<div class="exam-history-item">' +
-      '<div>' +
-      '<div><span class="exam-history-score">' + esc(formatExamScore(ex.score)) + ' / ' + esc(ex.fullScore) + '</span> ' +
-      '<span class="muted small">' + (ex.timeUp ? '超时自动交卷' : '已交卷') + (ex.grade ? ' · ' + esc(ex.grade) : '') + '</span></div>' +
-      '<div class="exam-history-meta">' + esc(formatExamDateTime(ex.finishedAt)) + ' · ' +
-      Number(ex.total) + ' 题 · 对 ' + Number(ex.correct) + ' · 错 ' + wrongAnswered +
-      (Number(ex.unanswered) ? ' · 未答 ' + Number(ex.unanswered) : '') +
-      ' · 用时 ' + formatDuration(ex.elapsedSec) + '</div>' +
-      '<div class="exam-history-meta">' + esc(ex.scopeLabel || '') + '</div>' +
-      '</div>' +
-      '<button class="btn ghost" data-exam-history="' + esc(ex.id) + '">考试详情</button>' +
-      '</div>';
-  }).join('');
+  renderExamHistoryList();
 }
 
 function examChoiceText(item, values) {
@@ -5914,7 +6108,7 @@ function mergeExamHistory(list) {
   });
   state.bank.exams = Array.from(map.values()).sort(function (a, b) {
     return (Number(b.finishedAt) || 0) - (Number(a.finishedAt) || 0);
-  }).slice(0, 50);
+  });
 }
 
 function restoreExamExtras(data) {
@@ -6007,8 +6201,73 @@ function renderStats() {
       '<div class="meter-track"><div class="meter-fill" style="width:' + pct + '%"></div></div>' +
       '<b>' + g[1] + '</b></div>';
   }).join('');
+  renderDataToolsSummary();
 }
 
+
+function csvCell(v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"'; }
+function downloadTextFile(name, content, mime) {
+  const blob = new Blob([content], { type: mime || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+}
+function examAnalyticsText() {
+  const exams = (state.bank.exams || []).slice().sort(function(a,b){return (a.finishedAt||0)-(b.finishedAt||0);});
+  if (!exams.length) return '暂无考试记录，完成考试后即可生成分析。';
+  const avg = exams.reduce(function(n,e){return n+(Number(e.score)||0)/(Number(e.fullScore)||100)*100;},0)/exams.length;
+  const best = exams.reduce(function(a,b){return (Number(a.score)/(Number(a.fullScore)||100)) >= (Number(b.score)/(Number(b.fullScore)||100)) ? a : b;});
+  const latest = exams[exams.length-1];
+  const types = {};
+  exams.forEach(function(e){(e.items||[]).forEach(function(it){const k=TYPE_LABEL[it.type]||it.type||'其他';if(!types[k])types[k]={r:0,n:0};types[k].n++;if(it.correct)types[k].r++;});});
+  return '考试场次：'+exams.length+'\\n平均得分率：'+avg.toFixed(1)+'%\\n最高得分率：'+(100*Number(best.score)/(Number(best.fullScore)||100)).toFixed(1)+'%\\n最近一次：'+examHistoryTitle(latest)+'（'+formatExamScore(latest.score)+' / '+latest.fullScore+'）\\n\\n题型正确率：\\n'+Object.keys(types).map(function(k){return k+'：'+(types[k].n?Math.round(types[k].r/types[k].n*100):0)+'%（'+types[k].r+'/'+types[k].n+'）';}).join('\\n')+'\\n\\n说明：按已保存考试明细统计；没有明细的旧记录不参与题型统计。';
+}
+function qualityReport() {
+  const qs=state.bank.questions||[], ids=new Map(), sigs=new Map(), issues=[];
+  qs.forEach(function(q,i){
+    const no='第'+(i+1)+'题';
+    if(!String(q.stem||'').trim()) issues.push(no+'：题干为空');
+    if(!Array.isArray(q.answer)||!q.answer.length) issues.push(no+'：缺少答案');
+    if(['single','multiple','judge'].indexOf(q.type)>=0 && (!Array.isArray(q.options)||!q.options.length)) issues.push(no+'：缺少选项');
+    if(Array.isArray(q.options) && q.options.length){const keys=new Set(q.options.map(function(o){return String(o.key||'').toUpperCase();}));(q.answer||[]).forEach(function(a){if(['single','multiple','judge'].indexOf(q.type)>=0&&!keys.has(String(a).toUpperCase()))issues.push(no+'：答案 '+a+' 不对应现有选项');});}
+    if(ids.has(q.id)) issues.push(no+'：内部 ID 重复（'+q.id+'）'); else ids.set(q.id,true);
+    const sig=exactQuestionSignature(q); if(sigs.has(sig)) issues.push(no+'：与第'+(sigs.get(sig)+1)+'题内容重复'); else sigs.set(sig,i);
+  });
+  return '题库质量检测\\n题目总数：'+qs.length+'\\n发现问题：'+issues.length+' 项\\n\\n'+(issues.length?issues.slice(0,200).map(function(x){return '• '+x;}).join('\\n')+(issues.length>200?'\\n……其余 '+(issues.length-200)+' 项未展开':''):'未发现明显结构问题。')+'\\n\\n检测仅检查结构与重复特征，不判断题目知识内容是否正确。';
+}
+function renderDataToolsSummary() {
+  const el=document.getElementById('dataToolsResult'); if(!el)return;
+  const d=state.bank.lastImportDiff;
+  el.textContent=d?'最近一次题库导入：新增 '+d.added+'、更新 '+d.updated+'、内容变化 '+d.changed+'、跳过 '+d.skipped+'。'+(d.removed?'检测到 '+d.removed+' 个身份缺失':'未自动删除旧题目')+'。':'尚无可比较的导入记录。导入题库后会在此生成更新对比。';
+}
+function renderWrongReviewPlan() {
+  const el=document.getElementById('wrongReviewPlanInfo'); if(!el)return;
+  const qs=state.bank.questions||[], wrong=qs.filter(hasWrong), now=Date.now(), due=qs.filter(function(q){return q.schedule&&q.schedule.due&&q.schedule.due<=now;});
+  const urgent=wrong.filter(function(q){return !q.schedule||!q.schedule.due||q.schedule.due<=now;});
+  el.innerHTML='<div class="stats-grid"><div class="stat"><b>'+wrong.length+'</b><span>错题本题目</span></div><div class="stat"><b>'+due.length+'</b><span>到期复习</span></div><div class="stat"><b>'+urgent.length+'</b><span>优先复习错题</span></div></div><p class="muted small">建议顺序：先复习已到期的错题，再处理其他错题，最后复习其余到期题目。当前错题复习入口会按现有错题筛选规则启动练习。</p>';
+}
+function runDataTool(action) {
+  const out=document.getElementById('dataToolsResult');
+  if(action==='quality'){if(out)out.textContent=qualityReport();return;}
+  if(action==='diff'){
+    const d=state.bank.lastImportDiff;
+    if(out)out.textContent=d?('最近一次题库更新对比\\n导入时间：'+formatExamDateTime(d.at)+'\\n导入前：'+d.before+' 题\\n导入后：'+d.after+' 题\\n新增：'+d.added+'\\n更新：'+d.updated+'\\n内容变化：'+d.changed+'\\n跳过：'+d.skipped+'\\n未自动删除：'+d.removed+'\\n\\n'+d.note):'暂无导入对比记录。请先导入一份题库。';
+    return;
+  }
+  if(action==='exam-analysis'){if(out)out.textContent=examAnalyticsText();return;}
+  if(action==='exam-json'){
+    const exams=state.bank.exams||[]; if(!exams.length){toast('暂无考试记录可导出');return;}
+    downloadTextFile('DXTK-考试记录-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify({format:'dxtk-exams-v1',exportedAt:new Date().toISOString(),exams:exams},null,2),'application/json;charset=utf-8');toast('考试记录 JSON 已导出');return;
+  }
+  if(action==='exam-csv'){
+    const exams=state.bank.exams||[];if(!exams.length){toast('暂无考试记录可导出');return;}
+    const rows=[['名称','考试时间','得分','满分','得分率','等级','总题数','正确','错误','未答','用时秒','范围','备注','标签']];
+    exams.forEach(function(e){rows.push([examHistoryTitle(e),formatExamDateTime(e.finishedAt),e.score,e.fullScore,(Number(e.fullScore)?(100*Number(e.score)/Number(e.fullScore)).toFixed(1):''),e.grade,e.total,e.correct,e.wrong,e.unanswered,e.elapsedSec,e.scopeLabel,e.note,examHistoryTags(e).join('、')]);});
+    downloadTextFile('DXTK-考试成绩-'+new Date().toISOString().slice(0,10)+'.csv','\uFEFF'+rows.map(function(r){return r.map(csvCell).join(',');}).join('\r\n'),'text/csv;charset=utf-8');toast('考试成绩 CSV 已导出');return;
+  }
+  if(action==='start-wrong-review'){switchView('practice');if(els.mode)els.mode.value='wrong';startSession();return;}
+  if(action==='start-due-review'){switchView('practice');if(els.mode)els.mode.value='due';startSession();return;}
+}
 function updateBankMeta() {
   if (!els.bankMeta) return;
   const total = state.bank.questions.length;
@@ -6267,25 +6526,112 @@ async function zipEntryText(u8, entry) {
   const data = await zipEntryBytes(u8, entry);
   return new TextDecoder('utf-8').decode(data);
 }
-function docxXmlToText(xml) {
-  let s = String(xml == null ? '' : xml);
-  s = s.replace(/<w:tab\b[^>]*\/>/g, '\t');
-  s = s.replace(/<w:(?:br|cr)\b[^>]*\/>/g, '\n');
-  s = s.replace(/<w:p\b[^>]*\/>/g, '\n');
-  s = s.replace(/<\/w:p>/g, '\n');
-  s = s.replace(/<\/w:tr>/g, '\n');
-  s = s.replace(/<\/w:tc>/g, '\t');
-  s = s.replace(/<[^>]+>/g, '');
-  s = xmlDecode(s);
-  s = s.replace(/[ \t]+\n/g, '\n');
-  return s;
+function docxLetterNumber(n, lower) {
+  let value = Math.max(1, Number(n) || 1), out = '';
+  while (value > 0) {
+    value--;
+    out = String.fromCharCode((lower ? 97 : 65) + value % 26) + out;
+    value = Math.floor(value / 26);
+  }
+  return out;
+}
+function docxRomanNumber(n, lower) {
+  let value = Math.max(1, Math.floor(Number(n) || 1));
+  const pairs = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+  let out = '';
+  pairs.forEach(function (pair) { while (value >= pair[0]) { out += pair[1]; value -= pair[0]; } });
+  return lower ? out.toLowerCase() : out;
+}
+function docxBuildNumberingMap(numberingXml) {
+  const xml = String(numberingXml || '');
+  const abstract = new Map(), nums = new Map();
+  const attr = function (s, name) {
+    const m = String(s || '').match(new RegExp('w:' + name + '="([^"]*)"'));
+    return m ? m[1] : '';
+  };
+  const abstractRe = /<w:abstractNum\b([^>]*)>([\s\S]*?)<\/w:abstractNum>/g;
+  let m;
+  while ((m = abstractRe.exec(xml))) {
+    const id = attr(m[1], 'abstractNumId'), body = m[2], levels = new Map();
+    const lvlRe = /<w:lvl\b([^>]*)>([\s\S]*?)<\/w:lvl>/g;
+    let lm;
+    while ((lm = lvlRe.exec(body))) {
+      const level = Number(attr(lm[1], 'ilvl') || 0), part = lm[2];
+      const child = function (tag, key) {
+        const x = part.match(new RegExp('<w:' + tag + '([^>]*)>'));
+        return x ? attr(x[1], key || 'val') : '';
+      };
+      levels.set(level, { fmt: child('numFmt'), text: child('lvlText'), start: Number(child('start') || 1) });
+    }
+    abstract.set(id, levels);
+  }
+  const numRe = /<w:num\b([^>]*)>([\s\S]*?)<\/w:num>/g;
+  while ((m = numRe.exec(xml))) {
+    const id = attr(m[1], 'numId'), body = m[2], aidM = body.match(/<w:abstractNumId\b([^>]*)\/?>/);
+    if (!id || !aidM) continue;
+    const overrides = new Map(), ovRe = /<w:lvlOverride\b([^>]*)>([\s\S]*?)<\/w:lvlOverride>/g;
+    let ov;
+    while ((ov = ovRe.exec(body))) {
+      const level = Number(attr(ov[1], 'ilvl') || 0), st = ov[2].match(/<w:startOverride\b([^>]*)\/?>/);
+      if (st) overrides.set(level, Number(attr(st[1], 'val') || 1));
+    }
+    nums.set(id, { abstractId: attr(aidM[1], 'val'), overrides: overrides });
+  }
+  return { abstract: abstract, nums: nums };
+}
+function docxListMarker(numId, ilvl, numbering, counters) {
+  if (!numId || numId === '0' || !numbering) return '';
+  const num = numbering.nums.get(String(numId));
+  if (!num) return '';
+  const level = Number(ilvl) || 0;
+  const levels = numbering.abstract.get(num.abstractId);
+  const def = levels && levels.get(level);
+  if (!def) return '';
+  const key = String(numId) + ':' + level;
+  if (!counters.has(key)) counters.set(key, num.overrides.has(level) ? num.overrides.get(level) : def.start);
+  const current = counters.get(key);
+  counters.set(key, current + 1);
+  let shown = String(current);
+  if (def.fmt === 'upperLetter') shown = docxLetterNumber(current, false);
+  else if (def.fmt === 'lowerLetter') shown = docxLetterNumber(current, true);
+  else if (def.fmt === 'upperRoman') shown = docxRomanNumber(current, false);
+  else if (def.fmt === 'lowerRoman') shown = docxRomanNumber(current, true);
+  else if (def.fmt === 'bullet') shown = '•';
+  let marker = def.text || '%1';
+  marker = marker.replace(/%\d+/g, shown);
+  return marker;
+}
+function docxXmlToText(xml, numberingXml) {
+  const source = String(xml == null ? '' : xml);
+  const numbering = docxBuildNumberingMap(numberingXml);
+  const counters = new Map(), lines = [];
+  const pRe = /<w:p\b[^>]*>([\s\S]*?)<\/w:p>/g;
+  let pm;
+  while ((pm = pRe.exec(source))) {
+    const body = pm[1];
+    let text = body.replace(/<w:tab\b[^>]*\/>/g, '\t').replace(/<w:(?:br|cr)\b[^>]*\/>/g, '\n');
+    text = text.replace(/<[^>]+>/g, '');
+    text = xmlDecode(text).replace(/[ \t]+\n/g, '\n').trim();
+    const numPr = (body.match(/<w:numPr\b[^>]*>([\s\S]*?)<\/w:numPr>/) || [])[1] || '';
+    const numIdM = numPr.match(/<w:numId\b([^>]*)\/?>/);
+    const ilvlM = numPr.match(/<w:ilvl\b([^>]*)\/?>/);
+    const getVal = function (m) { const x = m && m[1].match(/w:val\s*=\s*"([^"]*)"/); return x ? x[1] : ''; };
+    const marker = docxListMarker(getVal(numIdM), getVal(ilvlM), numbering, counters);
+    if (marker) text = marker + (text ? ' ' + text : '');
+    if (text) lines.push(text);
+  }
+  // Keep content in tables too; their cells contain normal w:p paragraphs and
+  // are already visited in document order. Preserve an empty document as empty.
+  return lines.join('\n');
 }
 async function extractDocxText(u8) {
   const entries = readZipEntries(u8);
   const entry = entries.get('word/document.xml');
   if (!entry) throw new Error('DOCX 中找不到正文文档');
   const xml = await zipEntryText(u8, entry);
-  return docxXmlToText(xml);
+  const numberingEntry = entries.get('word/numbering.xml');
+  const numberingXml = numberingEntry ? await zipEntryText(u8, numberingEntry) : '';
+  return docxXmlToText(xml, numberingXml);
 }
 function parseSharedStrings(xml) {
   const out = [];
@@ -6489,9 +6835,15 @@ function importJsonData(data) {
   saveBank();
   return { m: m, report: report };
 }
-function importTextContent(text, label) {
+function importTextContent(text, label, sourceNamespace) {
   const res = parseTextToQuestions(text);
   if (!res.questions.length) throw new Error((label || '文本') + '中没有识别到可用的题目，请确认每题都有「答案：X」行');
+  // Give each DOCX occurrence a stable source identity. This preserves
+  // intentionally repeated questions in the same document while making a
+  // second import of the same document update those exact records.
+  if (sourceNamespace) res.questions.forEach(function (q, index) {
+    q.sourceKey = String(sourceNamespace) + ':' + String(index + 1);
+  });
   const m = mergeQuestions(res.questions);
   saveBank();
   return {
@@ -6561,7 +6913,9 @@ async function handleFile(file) {
     } else if (ext === 'docx') {
       const buf = new Uint8Array(await file.arrayBuffer());
       const text = await extractDocxText(buf);
-      res = importTextContent(text, ' DOCX 文档');
+      let fingerprint = 2166136261;
+      for (let i = 0; i < text.length; i++) { fingerprint ^= text.charCodeAt(i); fingerprint = Math.imul(fingerprint, 16777619); }
+      res = importTextContent(text, ' DOCX 文档', 'docx:' + (fingerprint >>> 0).toString(36));
     } else if (ext === 'md' || ext === 'markdown') {
       const text = await file.text();
       res = importTextContent(markdownToPlain(text), ' Markdown 文档');
@@ -7249,6 +7603,9 @@ function bindAuthorEvents(){
 }
 
 function bindEvents() {
+  document.addEventListener('click', function(e) {
+    const b=e.target.closest('[data-data-tool]'); if(b) runDataTool(b.dataset.dataTool);
+  });
   bindGlobalSearch();
   Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (b) {
     b.addEventListener('click', function () { switchView(b.dataset.view); });
@@ -7407,9 +7764,33 @@ function bindEvents() {
       else if (btn.dataset.examAction === 'discard') discardExamDraft();
     });
     els.examHistory.addEventListener('click', function (e) {
-      const btn = e.target.closest('[data-exam-history]');
-      if (!btn) return;
-      openExamDetail(btn.dataset.examHistory, 'wrong');
+      const detail = e.target.closest('[data-exam-history]');
+      if (detail) { openExamDetail(detail.dataset.examHistory, 'wrong'); return; }
+      const edit = e.target.closest('[data-exam-edit]');
+      if (edit) { editExamRecord(edit.dataset.examEdit); return; }
+      const del = e.target.closest('[data-exam-delete]');
+      if (del) { deleteExamRecord(del.dataset.examDelete); return; }
+      const bulk = e.target.closest('[data-exam-bulk]');
+      if (bulk) { handleExamHistoryBulk(bulk.dataset.examBulk); return; }
+    });
+    els.examHistory.addEventListener('input', function (e) {
+      if (e.target && e.target.id === 'examHistorySearch') {
+        state.exam.historySearch = e.target.value || '';
+        filterExamHistoryDom();
+      }
+    });
+    els.examHistory.addEventListener('change', function (e) {
+      if (e.target && e.target.id === 'examHistoryTagFilter') {
+        state.exam.historyTag = e.target.value || '';
+        renderExamHistoryList();
+        return;
+      }
+      const checkbox = e.target && e.target.closest('[data-exam-select]');
+      if (checkbox) {
+        if (checkbox.checked) state.exam.historySelected.add(checkbox.dataset.examSelect);
+        else state.exam.historySelected.delete(checkbox.dataset.examSelect);
+        filterExamHistoryDom();
+      }
     });
     els.examOptions.addEventListener('click', handleExamOptionClick);
     els.examFillInput.addEventListener('input', handleExamFillInput);
@@ -8506,6 +8887,7 @@ function setReviewQuick(kind) {
   if (els.reviewTaskEnd) els.reviewTaskEnd.value = isoLocalDatetime(end.getTime());
 }
 function renderReviewView() {
+  renderWrongReviewPlan();
   if (!els.reviewTaskList) return;
   const bank = state.bank;
   const tagIds = new Set((bank.tags || []).map(function (t) { return t.id; }));
