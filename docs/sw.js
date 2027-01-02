@@ -1,6 +1,6 @@
-/* 刷题器 service worker — 应用壳离线缓存。
-   只缓存应用自身文件；题库与练习记录始终保存在页面 localStorage，不经过这里。 */
-const CACHE = 'dxtk-quiz-shell-v1.4.1';
+/* 学习工作台 service worker — 应用壳离线缓存。
+   只缓存应用自身文件；题库、学习内容与练习记录保存在浏览器本地存储中，不经过这里。 */
+const CACHE = 'dxtk-quiz-shell-v1.5.0-r16';
 const SHELL = [
   './',
   './index.html',
